@@ -57,3 +57,22 @@ CREATE OR REPLACE VIEW published_links AS
  JOIN published_people p ON p.id=l.parent JOIN published_people c ON c.id=l.child
  WHERE a.status='approved' AND a.data @> '{"publish":true,"deceased":true}'::jsonb AND NOT (a.data ? 'synthetic');
 CREATE INDEX IF NOT EXISTS published_order ON packets(created_at DESC) WHERE status='approved';
+
+-- Private imports are separate from staff review and shared projections.
+CREATE TABLE IF NOT EXISTS imports (
+ id uuid PRIMARY KEY,
+ owner_id text NOT NULL,
+ mode text NOT NULL CHECK(mode IN ('link','agent')),
+ source text NOT NULL,
+ ai_allowed boolean NOT NULL DEFAULT false,
+ status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','running','ready','failed')),
+ attempts int NOT NULL DEFAULT 0,
+ lease uuid,
+ lease_until timestamptz,
+ result jsonb,
+ issue text,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ finished_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS import_inbox ON imports(owner_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS import_jobs ON imports(created_at) WHERE status IN ('queued','running');

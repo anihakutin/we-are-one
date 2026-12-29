@@ -20,10 +20,19 @@ An interactive public demo of documented Jewish ancestry and a shared historical
 
 ## Dashboard
 
-* **/#admin** — The owner and administrators assign a reviewer or administrator by email. The role binds to that person’s verified primary email and Clerk ID on first use. Assignments do not send email. Administrators can review and manage staff. No administrator can edit the owner or their own role. Changes are audited and checked on each API request. Removing staff access leaves ordinary access in place.
-* **/#submit** — Any verified member can submit one documented link at a time for deceased people. Check for existing identities, provide death citations and two independent records, and consent to publication. Each account can submit up to 50 links per rolling day. **My links** shows the latest 25 submissions.
+* **/dashboard** — Signed-in users see their private imports and processing status. Clerk controls session persistence and expiry across routes. Login and registration return to the dashboard or the requested protected page.
+* **/dashboard/import** — Paste an authorized agent JSON export, GEDCOM text, or a public HTTPS link. Imports stay private. Open the draft to inspect connections, then select a link to prepare a separate review submission.
+
+* **/admin** — The owner and administrators assign a reviewer or administrator by email. The role binds to that person’s verified primary email and Clerk ID on first use. Assignments do not send email. Administrators can review and manage staff. No administrator can edit the owner or their own role. Changes are audited and checked on each API request. Removing staff access leaves ordinary access in place.
+* **/dashboard/submit** — Any verified member can submit one documented link at a time for deceased people. Check for existing identities, provide death citations and two independent records, and consent to publication. Each account can submit up to 50 links per rolling day. **My links** shows the latest 25 submissions.
 * **Review** — Two distinct reviewers other than the submitter must check identities, records, death evidence, conflicts and publication rights. A hold closes the packet. Corrections require a new submission.
-* **/#tree** — Anyone with a verified primary email can browse recent approved links and search by name and birth year. Only names, birth years, birthplaces and relationship types are shared. Raw evidence, reviewer reasoning, contributor emails, unapproved submissions and legacy fictional packets stay out of the public views. The separate fictional demo is available without sign-in.
+* **/dashboard/tree** — Anyone with a verified primary email can browse recent approved links and search by name and birth year. Only names, birth years, birthplaces and relationship types are shared. Raw evidence, reviewer reasoning, contributor emails, unapproved submissions and legacy fictional packets stay out of the public views. The separate fictional demo is available without sign-in.
+
+## Background processing
+
+Set a random sensitive CRON_SECRET in Vercel. The API commits each import to Neon before scheduling work with Next.js after(). Vercel Cron calls /api/import-worker every five minutes to recover queued or abandoned jobs. A database lease prevents a stale worker from replacing the result. Raw input is cleared on completion. The account limit is ten imports per rolling day, each with up to 2,500 people and 10,000 references.
+
+The parser accepts JSON with a people array containing id, name, born, place, parents (IDs) and source. Embedded Family Folio literal data is read without running scripts. Link fetching checks every hop and pins a public IPv4 address. For unstructured text only, members can consent to DeepSeek V4 Flash processing through Vercel AI Gateway using Vercel OIDC. The limit is 24,000 input characters and 5,000 output tokens. No model can publish records or vote.
 
 ## Local development
 
@@ -39,6 +48,6 @@ The Claude, OpenAI and Grok marks are from @lobehub/icons-static-svg 1.107.0 ([M
 
 ## Tree navigation
 
-[Explore the fictional fan chart](https://jewishfamilytree.org/#demo-tree/0) without an account. For approved profiles, [open the shared tree](https://jewishfamilytree.org/#tree) and pick a recent link or search by name and birth year. Choose a person to inspect their profile, then center on them to move to another branch. The profile also links to children, siblings and additional parents. Use Tree or Fan, change the generation count, zoom or drag the diagram. Share copies a profile link on the canonical domain. Shared links still require sign-in. They contain an opaque person ID, never a family name or source data.
+[Explore the fictional fan chart](https://jewishfamilytree.org/#demo-tree/0) without an account. For approved profiles, [open the shared tree](https://jewishfamilytree.org/dashboard/tree) and pick a recent link or search by name and birth year. Choose a person to inspect their profile, then center on them to move to another branch. The profile also links to children, siblings and additional parents. Use Tree or Fan, change the generation count, zoom or drag the diagram. Share copies a profile link on the canonical domain. Shared links still require sign-in. They contain an opaque person ID, never a family name or source data.
 
 The API reads a bounded neighborhood from approved projections. The six-generation fan displays two parent positions per person and leaves missing positions blank. Immediate family queries are limited to 25 parent rows, 50 child rows and 100 sibling links. The chart does not infer spouse relationships or establish biological parentage.

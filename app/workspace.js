@@ -1,9 +1,20 @@
 "use client";
 import Chart from "./chart";
 import { useState, useEffect } from "react";
-import { SignInButton, SignUpButton, useAuth, UserButton } from "@clerk/nextjs";
+import { useAuth, UserButton } from "@clerk/nextjs";
 
-import { LockKeyhole, ArrowRight } from "lucide-react";
+import { Logo } from "./home";
+import { Imports, SubmitTree } from "./imports";
+import {
+  LayoutDashboard,
+  GitFork,
+  FilePlus,
+  ScrollText,
+  Network,
+  ShieldCheck,
+  Settings,
+  ArrowRight,
+} from "lucide-react";
 async function call(action, data) {
   const res = await fetch("/api/tree", {
     method: "POST",
@@ -67,9 +78,13 @@ function Finder({ onPick, run }) {
     </>
   );
 }
-function Packet({ run, save }) {
+function Packet({ run, save, seed }) {
   const [people, set] = useState(() =>
-    roles.map(() => ({ name: "", born: "", place: "" })),
+    roles.map((_, i) => ({
+      name: seed?.[i].name || "",
+      born: seed?.[i].born || "",
+      place: seed?.[i].place || "",
+    })),
   );
   const [id] = useState(() => crypto.randomUUID());
   const [search, select] = useState(null);
@@ -100,6 +115,16 @@ function Packet({ run, save }) {
   return (
     <>
       {lookup}
+      {seed && (
+        <div className="note">
+          Imported source notes ·{" "}
+          {seed
+            .map((p) => p.source)
+            .filter(Boolean)
+            .join(" / ") || "None provided"}
+          . Verify original records before submitting.
+        </div>
+      )}
       <form
         hidden={search !== null}
         onSubmit={(e) => {
@@ -353,17 +378,30 @@ function Latest({ run, onPick }) {
 }
 
 const views = {
+  home: "Dashboard",
+  import: "Submit your tree",
+  submit: "Document a connection",
+  links: "My links",
   tree: "Shared tree",
-  submit: "Submit",
-  admin: "Admin",
-  login: "My links",
+  review: "Review queue",
+  admin: "Administration",
 };
-function Dashboard({ demo, initial, person }) {
+const paths = {
+  home: "/dashboard",
+  import: "/dashboard/import",
+  submit: "/dashboard/submit",
+  links: "/dashboard/links",
+  tree: "/dashboard/tree",
+  review: "/dashboard/review",
+  admin: "/admin",
+};
+function Dashboard({ initial, person }) {
   const { isSignedIn, isLoaded, userId } = useAuth();
-  const [dash, set] = useState(),
+  const [dash, set] = useState(null),
     [error, fail] = useState(""),
     [chart, showChart] = useState(person),
-    [mode, go] = useState(views[initial]);
+    [seed, seedPair] = useState(null);
+  const mode = seed ? "Document a connection" : views[initial];
   async function run(fn) {
     fail("");
     try {
@@ -373,212 +411,291 @@ function Dashboard({ demo, initial, person }) {
     }
   }
   async function refresh() {
-    const next = await call("dashboard");
-    set(next);
-    if (!next.admin && mode === "Admin") go("My links");
-    if (!next.reviewer && mode === "Review") go("My links");
+    set(await call("dashboard"));
   }
   useEffect(() => {
-    set(null);
     if (userId) run(refresh);
   }, [userId]);
-  if (!isLoaded) return <p>Loading account…</p>;
+  const destination = paths[initial] + (person ? "/" + person : "");
+  const signIn = "/sign-in?redirect_url=" + encodeURIComponent(destination);
+  const signUp = "/sign-up?redirect_url=" + encodeURIComponent(destination);
+  if (!isLoaded)
+    return (
+      <main className="gate">
+        <p>Restoring your session…</p>
+      </main>
+    );
   if (!isSignedIn)
     return (
-      <>
-        <h2>
-          {initial === "tree"
-            ? "Explore the shared tree"
-            : initial === "submit"
-              ? "Submit a connection"
-              : "Your dashboard"}
-        </h2>
-        <p>
-          Anyone can join. Create an account and verify your email to view
-          approved connections or submit your own. Already registered? Sign in.
-        </p>
-        <div className="actions">
-          <SignInButton
-            mode="redirect"
-            forceRedirectUrl={"/#" + initial + (person ? "/" + person : "")}
-          >
-            <button className="primary">Sign in</button>
-          </SignInButton>
-          <SignUpButton
-            mode="redirect"
-            forceRedirectUrl={"/#" + initial + (person ? "/" + person : "")}
-          >
-            <button className="outline">Create account</button>
-          </SignUpButton>
-        </div>
-        <button className="row" onClick={demo}>
-          Try the fictional demo <ArrowRight />
-        </button>
-      </>
-    );
-  return (
-    <>
-      <UserButton />
-      <h2>{mode}</h2>
-      {dash && (
-        <>
+      <main className="gate">
+        <Logo />
+        <section className="pane">
+          <h2>
+            {initial === "tree"
+              ? "Explore the shared tree"
+              : "Welcome to We Are One"}
+          </h2>
+          <p>
+            Sign in with your verified email to continue. Your private imports
+            and submissions are saved to your account.
+          </p>
           <div className="actions">
-            {[
-              "My links",
-              "Submit",
-              "Shared tree",
-              ...(dash.reviewer ? ["Review"] : []),
-              ...(dash.admin ? ["Admin"] : []),
-            ].map((x) => (
-              <button
-                key={x}
-                className={x === mode ? "primary" : "plain"}
-                onClick={() => {
-                  go(x);
-                  run(refresh);
-                }}
-              >
-                {x}
-              </button>
-            ))}
+            <a className="primary" href={signIn}>
+              Sign in
+            </a>
+            <a className="outline" href={signUp}>
+              Create account
+            </a>
           </div>
-          {mode === "My links" && (
-            <>
-              {!dash.mine.length && (
-                <p>
-                  Choose Submit to document a relationship between two deceased
-                  relatives.
-                </p>
-              )}
-              {dash.mine.map(({ id, data, status, feedback }) => (
-                <div className="note" key={id}>
-                  {data.parent.name} → {data.child.name} · {status}{" "}
-                  {feedback?.join(" ")}
-                </div>
-              ))}
-            </>
-          )}
-          {mode === "Admin" && dash.admin && (
-            <Staff run={run} email={dash.email} owner={dash.owner} />
-          )}
-          {mode === "Submit" && (
-            <Packet
-              run={run}
-              save={(data) =>
-                run(async () => {
-                  await call("submit", data);
-                  go("My links");
-                  await refresh();
-                })
+        </section>
+      </main>
+    );
+  const denied =
+    dash &&
+    ((initial === "admin" && !dash.admin) ||
+      (initial === "review" && !dash.reviewer));
+  return (
+    <main className="workspace">
+      <header>
+        <div className="wrap bar">
+          <Logo />
+          <div className="identity">
+            <div>
+              <b>{dash?.email}</b>
+              <small>
+                {dash?.owner
+                  ? "Owner"
+                  : dash?.admin
+                    ? "Administrator"
+                    : dash?.reviewer
+                      ? "Reviewer"
+                      : "Contributor"}
+              </small>
+            </div>
+            <UserButton />
+          </div>
+        </div>
+      </header>
+      <div className="wrap dashGrid">
+        <aside className="side">
+          {[
+            ["home", LayoutDashboard],
+            ["import", GitFork],
+            ["submit", FilePlus],
+            ["links", ScrollText],
+            ["tree", Network],
+            ...(dash?.reviewer ? [["review", ShieldCheck]] : []),
+            ...(dash?.admin ? [["admin", Settings]] : []),
+          ].map(([key, Icon]) => (
+            <a
+              key={key}
+              href={paths[key]}
+              aria-current={
+                (seed ? "submit" : initial) === key ? "page" : undefined
               }
-            />
+            >
+              <Icon />
+              {views[key]}
+            </a>
+          ))}
+        </aside>
+        <section className="dashBody">
+          <h1>{mode}</h1>
+          {error && (
+            <div role="alert" className="note">
+              {error}
+              <button onClick={() => run(refresh)}>Refresh</button>
+            </div>
           )}
-          {mode === "Shared tree" && (
+          {!dash && !error && <p>Loading your workspace…</p>}
+          {denied && (
+            <p>
+              This section requires a staff role.{" "}
+              <a href="/dashboard">Return to your dashboard</a>
+            </p>
+          )}
+          {dash && !denied && (
             <>
-              <p>
-                Search for a relative or select an approved connection to open
-                the interactive family tree.
-              </p>
-              <Finder run={run} onPick={(p) => showChart(p.id)} />
-              <Latest run={run} onPick={(p) => showChart(p.id)} />
-              {chart && (
-                <Chart
-                  load={call}
-                  start={chart}
-                  close={() => {
-                    showChart(null);
-                    window.history.replaceState(null, "", "/#tree");
+              {mode === "Dashboard" && (
+                <Imports
+                  call={call}
+                  stats={dash}
+                  prepare={(pair) => {
+                    seedPair(pair);
+                    window.scrollTo(0, 0);
                   }}
                 />
               )}
+              {mode === "Submit your tree" && <SubmitTree call={call} />}
+              {mode === "Administration" && (
+                <>
+                  {dash.counts && (
+                    <div className="metrics">
+                      {[
+                        [dash.counts.staff, "Assigned staff"],
+                        [dash.counts.pending, "Pending links"],
+                        [dash.counts.processing, "Active imports"],
+                        [dash.counts.failed, "Failed imports · 24h"],
+                      ].map(([value, name]) => (
+                        <div key={name}>
+                          <b>{value}</b>
+                          {name}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="staffStats">
+                    <a href="/dashboard/review">
+                      <b>{dash.queue.length}</b> Awaiting your review →
+                    </a>
+                    <a href="/dashboard/tree">
+                      <Network /> Browse published links →
+                    </a>
+                  </div>
+                  <div className="pane">
+                    <Staff run={run} email={dash.email} owner={dash.owner} />
+                  </div>
+                </>
+              )}
+              {mode === "Document a connection" && (
+                <div className="pane">
+                  {seed && (
+                    <button className="plain" onClick={() => seedPair(null)}>
+                      ← My imports
+                    </button>
+                  )}
+                  <Packet
+                    seed={seed}
+                    run={run}
+                    save={(data) =>
+                      run(async () => {
+                        await call("submit", data);
+                        location.assign(paths.links);
+                      })
+                    }
+                  />
+                </div>
+              )}
+              {mode === "My links" && (
+                <>
+                  {!dash.mine.length && (
+                    <p>
+                      Choose Submit to document a relationship between two
+                      deceased relatives.
+                    </p>
+                  )}
+                  {dash.mine.map(({ id, data, status, feedback }) => (
+                    <div className="note" key={id}>
+                      {data.parent.name} → {data.child.name} · {status}{" "}
+                      {feedback?.join(" ")}
+                    </div>
+                  ))}
+                </>
+              )}
+              {mode === "Shared tree" && (
+                <>
+                  <p>
+                    Search for a relative or select an approved connection to
+                    open the interactive family tree.
+                  </p>
+                  <Finder run={run} onPick={(p) => showChart(p.id)} />
+                  <Latest run={run} onPick={(p) => showChart(p.id)} />
+                  {chart && (
+                    <Chart
+                      load={call}
+                      start={chart}
+                      close={() => {
+                        showChart(null);
+                        window.history.replaceState(
+                          null,
+                          "",
+                          "/dashboard/tree",
+                        );
+                      }}
+                    />
+                  )}
+                </>
+              )}
+              {mode === "Review queue" &&
+                dash.reviewer &&
+                (!dash.queue.length ? (
+                  <p>No links awaiting your review.</p>
+                ) : (
+                  dash.queue.map(({ data: p, id }) => (
+                    <details key={id}>
+                      <summary>
+                        {p.parent.name} → {p.child.name}
+                      </summary>
+                      <p>{p.kind}</p>
+                      {[p.parent, p.child].map((a, i) => (
+                        <p key={i}>
+                          {a.name}, {a.born}, {a.place} ·{" "}
+                          {a.existing
+                            ? "Existing candidate " + a.existing
+                            : "New person"}
+                        </p>
+                      ))}
+                      <h3>Death records</h3>
+                      <p>Parent · {p.deathEvidence.parent}</p>
+                      <p>Child · {p.deathEvidence.child}</p>
+                      <Evidence sources={p.sources} />
+                      <p>{p.research}</p>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.target);
+                          const verdict = e.nativeEvent.submitter.value;
+                          run(async () => {
+                            await call("review", {
+                              id,
+                              verdict,
+                              checked: f.has("checked"),
+                              conclusion: f.get("conclusion"),
+                            });
+                            await refresh();
+                          });
+                        }}
+                      >
+                        <label>
+                          Reasoned conclusion or missing evidence
+                          <textarea name="conclusion" required minLength={30} />
+                        </label>
+                        <label className="row">
+                          <input name="checked" type="checkbox" />I checked both
+                          identities, death records, independent evidence,
+                          search coverage and conflicts. The names, years,
+                          birthplaces and relationship are safe to publish.
+                        </label>
+                        <div className="actions">
+                          <button className="primary" value="approve">
+                            Approve
+                          </button>
+                          <button className="plain" value="hold">
+                            Hold for evidence
+                          </button>
+                        </div>
+                      </form>
+                    </details>
+                  ))
+                ))}
             </>
           )}
-          {mode === "Review" &&
-            dash.reviewer &&
-            (!dash.queue.length ? (
-              <p>No links awaiting your review.</p>
-            ) : (
-              dash.queue.map(({ data: p, id }) => (
-                <details key={id}>
-                  <summary>
-                    {p.parent.name} → {p.child.name}
-                  </summary>
-                  <p>{p.kind}</p>
-                  {[p.parent, p.child].map((a, i) => (
-                    <p key={i}>
-                      {a.name}, {a.born}, {a.place} ·{" "}
-                      {a.existing
-                        ? "Existing candidate " + a.existing
-                        : "New person"}
-                    </p>
-                  ))}
-                  <h3>Death records</h3>
-                  <p>Parent · {p.deathEvidence.parent}</p>
-                  <p>Child · {p.deathEvidence.child}</p>
-                  <Evidence sources={p.sources} />
-                  <p>{p.research}</p>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const f = new FormData(e.target);
-                      const verdict = e.nativeEvent.submitter.value;
-                      run(async () => {
-                        await call("review", {
-                          id,
-                          verdict,
-                          checked: f.has("checked"),
-                          conclusion: f.get("conclusion"),
-                        });
-                        await refresh();
-                      });
-                    }}
-                  >
-                    <label>
-                      Reasoned conclusion or missing evidence
-                      <textarea name="conclusion" required minLength={30} />
-                    </label>
-                    <label className="row">
-                      <input name="checked" type="checkbox" />I checked both
-                      identities, death records, independent evidence, search
-                      coverage and conflicts. The names, years, birthplaces and
-                      relationship are safe to publish.
-                    </label>
-                    <div className="actions">
-                      <button className="primary" value="approve">
-                        Approve
-                      </button>
-                      <button className="plain" value="hold">
-                        Hold for evidence
-                      </button>
-                    </div>
-                  </form>
-                </details>
-              ))
-            ))}
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </>
-  );
-}
-export default function Workspace({ active, demo, initial }) {
-  if (active) return <Session demo={demo} initial={initial} />;
-  return (
-    <>
-      <div className="tag">We Are One · Preview</div>
-      <h2>Private accounts</h2>
-      <div className="note">
-        <LockKeyhole />
-        This environment has no sign-in service. You can still try the fictional
-        review.
+        </section>
       </div>
-      <button style={{ marginTop: 20 }} className="primary" onClick={demo}>
-        Explore the fictional demo <ArrowRight />
-      </button>
-    </>
+    </main>
   );
 }
-
+export default function Workspace({ active, ...props }) {
+  if (!active)
+    return (
+      <main className="gate">
+        <Logo />
+        <p>Accounts are unavailable in this environment.</p>
+        <a href="/#demo-tree/0">Explore the fictional tree</a>
+      </main>
+    );
+  return <Session {...props} />;
+}
 function Session(props) {
   const { userId } = useAuth();
   return <Dashboard key={userId || "guest"} {...props} />;

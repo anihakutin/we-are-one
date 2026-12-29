@@ -206,9 +206,9 @@ function Diagram({ people, focus, depth, fan, choose }) {
   );
 }
 
-export default function Chart({ load, start = "0", close }) {
-  const demo = !load;
-  const [data, set] = useState(demo ? exampleTree : []),
+export default function Chart({ load, start = "0", close, privateTree }) {
+  const demo = !load && !privateTree;
+  const [data, set] = useState(privateTree || (demo ? exampleTree : [])),
     [id, root] = useState(start),
     [selected, select] = useState(),
     [history, trail] = useState([]),
@@ -234,7 +234,7 @@ export default function Chart({ load, start = "0", close }) {
     return () => d.close();
   }, []);
   useEffect(() => {
-    if (demo) return;
+    if (!load) return;
     let ignore = false;
     set([]);
     fail("");
@@ -282,9 +282,17 @@ export default function Chart({ load, start = "0", close }) {
         .slice(0, 15)
     : [];
   const url =
-    "https://jewishfamilytree.org/#" + (demo ? "demo-tree" : "tree") + "/" + id;
+    "https://jewishfamilytree.org/" +
+    (demo ? "#demo-tree" : "dashboard/tree") +
+    "/" +
+    id;
   useEffect(() => {
-    window.history.replaceState(null, "", new URL(url).hash);
+    if (!privateTree)
+      window.history.replaceState(
+        null,
+        "",
+        demo ? new URL(url).hash : new URL(url).pathname,
+      );
   }, [url]);
   return (
     <dialog
@@ -301,20 +309,30 @@ export default function Chart({ load, start = "0", close }) {
         <button onClick={close}>
           <X /> Close
         </button>
-        <strong>{demo ? "Fictional family tree" : "Shared family tree"}</strong>
-        <button
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              notify("Link copied");
-            } catch {
-              notify(url);
-            }
-          }}
-        >
-          <Link2 />
-          Share
-        </button>
+        <strong>
+          {privateTree
+            ? "Private draft"
+            : demo
+              ? "Fictional family tree"
+              : "Shared family tree"}
+        </strong>
+        {privateTree ? (
+          <span>Unverified</span>
+        ) : (
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                notify("Link copied");
+              } catch {
+                notify(url);
+              }
+            }}
+          >
+            <Link2 />
+            Share
+          </button>
+        )}
       </div>
       {message && (
         <button className="chartMsg" onClick={() => notify("")}>
@@ -474,7 +492,9 @@ export default function Chart({ load, start = "0", close }) {
             </div>
             <h2>{shown.name}</h2>
             <p>
-              Born {shown.born} · {shown.place}
+              {[shown.birth || shown.born, shown.place]
+                .filter(Boolean)
+                .join(" · ") || "Birth details unknown"}
             </p>
             {selected && selected.id !== id ? (
               <button className="primary" onClick={() => change(selected.id)}>
@@ -504,9 +524,11 @@ export default function Chart({ load, start = "0", close }) {
               </>
             )}
             <p className="chartHint">
-              {demo
-                ? "Illustrative connections after the fictional review."
-                : "Only approved links appear. Private records stay hidden."}{" "}
+              {privateTree
+                ? "Private draft. These links have not been reviewed."
+                : demo
+                  ? "Illustrative connections after the fictional review."
+                  : "Only approved links appear. Private records stay hidden."}{" "}
               The chart shows two parents per person. Select a relative to
               explore their branch. Blank segments mark gaps.
             </p>

@@ -2,5 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "fluid": true,
-  "functions": { "app/api/tree/route.js": { "maxDuration": 30 } }
+  "functions": {
+    "app/api/tree/route.js": {
+      "maxDuration": 90
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/import-worker",
+      "schedule": "*/5 * * * *"
+    }
+  ]
 }

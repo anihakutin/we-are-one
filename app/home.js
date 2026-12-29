@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import AgentButton from "./agent-button";
 import Chart from "./chart";
-import Workspace from "./workspace";
+import { useAuth } from "@clerk/nextjs";
 const family = [
   [
     "Isaac Levin",
@@ -95,9 +95,9 @@ const faq = [
     "An unsupported link stays open. Researchers can look for indirect documentary evidence from other sources, such as probate or household registers. An unresolved gap cannot establish an ancestral chain.",
   ],
 ];
-function Logo() {
+export function Logo() {
   return (
-    <a className="brand" href="#top">
+    <a className="brand" href="/">
       <svg viewBox="0 0 60 60" width="47" height="47" aria-hidden="true">
         <g fill="currentColor">
           <path d="M29 10Q32 36 12 22Q27 36 27 41Q27 49 14 53Q30 49 46 53Q33 48 33 41Q33 35 48 23Q30 36 32 10L30 32Z" />
@@ -357,6 +357,21 @@ function Demo({ initial, chart }) {
   );
 }
 export default function Home({ active = false }) {
+  return active ? <ConnectedHome /> : <Landing />;
+}
+function ConnectedHome() {
+  const { isSignedIn, isLoaded } = useAuth();
+  return <Landing signed={isSignedIn} loading={!isLoaded} />;
+}
+const routes = {
+  login: "/sign-in",
+  tree: "/dashboard/tree",
+  admin: "/admin",
+  submit: "/dashboard/import",
+  pilot: "/dashboard",
+};
+function Landing({ signed = false, loading = false }) {
+  const account = loading ? "Account" : signed ? "Dashboard" : "Sign in";
   const [modal, show] = useState(null),
     [menu, toggle] = useState(false);
   useEffect(() => {
@@ -367,18 +382,24 @@ export default function Home({ active = false }) {
         return;
       }
       if (hash === "tree" && /^[a-f0-9-]{36}$/i.test(person || "")) {
-        show("tree/" + person);
+        location.replace("/dashboard/tree/" + person);
         return;
       }
       if (["admin", "tree", "submit", "login", "pilot"].includes(hash))
-        show(hash === "pilot" ? "login" : hash);
+        location.replace(hash === "login" ? "/dashboard" : routes[hash]);
     };
     route();
     window.addEventListener("hashchange", route);
     return () => window.removeEventListener("hashchange", route);
-  }, [active]);
+  }, []);
   function open(x) {
     toggle(false);
+    if (Object.hasOwn(routes, x)) {
+      location.assign(
+        x === "login" && (signed || loading) ? "/dashboard" : routes[x],
+      );
+      return;
+    }
     show(x);
   }
   return (
@@ -393,12 +414,12 @@ export default function Home({ active = false }) {
               Shared tree
             </button>
             <button className="mobile" onClick={() => open("login")}>
-              Sign in
+              {account}
             </button>
           </nav>
           <div className="actions">
             <button className="plain signin" onClick={() => open("login")}>
-              Sign in
+              {account}
             </button>
             <AgentButton header />
             <button
@@ -472,7 +493,7 @@ export default function Home({ active = false }) {
           Explore the shared tree <ArrowRight />
         </button>
         <button className="primary" onClick={() => open("submit")}>
-          <Plus /> Submit a connection
+          <Plus /> Submit your tree
         </button>
       </div>
       <section id="standards">
@@ -506,7 +527,7 @@ export default function Home({ active = false }) {
         <div className="wrap bar">
           <Logo />
           <button className="plain" onClick={() => open("login")}>
-            Sign in
+            {account}
           </button>
           <a href="#top">Back to top ↑</a>
         </div>
@@ -531,17 +552,7 @@ export default function Home({ active = false }) {
               show(null);
             }}
           >
-            {typeof modal === "string" && modal !== "start" ? (
-              <Workspace
-                active={active}
-                initial={modal.split("/")[0]}
-                person={modal.split("/")[1]}
-
-                demo={() => show("start")}
-              />
-            ) : (
-              <Demo initial={modal} chart={() => show("demo-tree")} />
-            )}
+            <Demo initial={modal} chart={() => show("demo-tree")} />
           </Modal>
         )
       )}

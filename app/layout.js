@@ -1,3 +1,5 @@
+import { ClerkProvider } from "@clerk/nextjs";
+import { enabled } from "../lib/enabled.mjs";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/lora/400.css";
 import "@fontsource/lora/500.css";
@@ -21,7 +23,19 @@ export default function Layout({ children }) {
   return (
     <html lang="en">
       <body>
-        {children}
+        {enabled() ? (
+          <ClerkProvider
+            signInUrl="/sign-in"
+            signUpUrl="/sign-up"
+            signInFallbackRedirectUrl="/dashboard"
+            signUpFallbackRedirectUrl="/dashboard"
+            afterSignOutUrl="/"
+          >
+            {children}
+          </ClerkProvider>
+        ) : (
+          children
+        )}
         <SpeedInsights />
       </body>
     </html>

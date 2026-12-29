@@ -11,5 +11,12 @@ export default function proxy(req, event) {
   return NextResponse.next();
 }
 export const config = {
-  matcher: ["/", "/api/tree", "/sign-in/:path*", "/sign-up/:path*"],
+  matcher: [
+    "/",
+    "/api/tree",
+    "/dashboard/:path*",
+    "/admin",
+    "/sign-in/:path*",
+    "/sign-up/:path*",
+  ],
 };

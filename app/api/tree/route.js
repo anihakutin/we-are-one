@@ -6,8 +6,17 @@ import {
   AccessDenied,
 } from "../../../lib/access.mjs";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { Pool } from "pg";
-import { attachDatabasePool } from "@vercel/functions";
+import { after } from "next/server";
+import { database } from "../../../lib/database.mjs";
+import {
+  enqueue,
+  inbox,
+  readImport,
+  processOne,
+} from "../../../lib/imports.mjs";
+import { ImportProblem } from "../../../lib/link.mjs";
+import { extractPeople } from "../../../lib/model.mjs";
+
 import { z } from "zod";
 import {
   dashboard,
@@ -18,7 +27,7 @@ import {
   candidates,
   Invalid,
 } from "../../../lib/pilot.mjs";
-let pool;
+export const maxDuration = 90;
 const reply = (body, status = 200) =>
   Response.json(body, {
     status,
@@ -45,17 +54,9 @@ export async function POST(req) {
   let db;
   try {
     const body = await req.text();
-    if (body.length > 24000) return reply({ error: "Packet too large" }, 413);
+    if (body.length > 220000) return reply({ error: "Packet too large" }, 413);
     const { action, data } = JSON.parse(body);
-    if (!pool) {
-      pool = new Pool({
-        connectionString: process.env.DATABASE_URL,
-        max: 4,
-        idleTimeoutMillis: 5000,
-        connectionTimeoutMillis: 5000,
-      });
-      attachDatabasePool(pool);
-    }
+    const pool = database();
     db = await pool.connect();
     await db.query("BEGIN");
     await db.query("SET LOCAL statement_timeout='5s'");
@@ -67,8 +68,28 @@ export async function POST(req) {
         result = {
           ...(await dashboard(db, userId, reviewer)),
           ...access,
+          ...(access.admin
+            ? {
+                counts: (
+                  await db.query(`SELECT
+            (SELECT count(*) FROM staff) as staff,
+            (SELECT count(*) FROM packets WHERE status='pending' AND data->>'publish'='true') as pending,
+            (SELECT count(*) FROM imports WHERE status IN ('running','queued')) as processing,
+            (SELECT count(*) FROM imports WHERE status='failed' AND created_at>now()-interval '1 day') as failed`)
+                ).rows[0],
+              }
+            : {}),
           email,
         };
+        break;
+      case "enqueue":
+        result = await enqueue(db, userId, data);
+        break;
+      case "imports":
+        result = await inbox(db, userId);
+        break;
+      case "draft":
+        result = await readImport(db, userId, data);
         break;
       case "latest":
         result = await latest(db);
@@ -100,6 +121,10 @@ export async function POST(req) {
         throw new Invalid("Unknown action");
     }
     await db.query("COMMIT");
+    if (action === "enqueue")
+      after(async () => {
+        await processOne(pool, extractPeople, undefined, result.id);
+      });
     return reply(result);
   } catch (e) {
     await db?.query("ROLLBACK").catch(() => {});
@@ -109,7 +134,8 @@ export async function POST(req) {
         400,
       );
     if (e instanceof AccessDenied) return reply({ error: e.message }, 403);
-    if (e instanceof Invalid) return reply({ error: e.message }, 400);
+    if (e instanceof Invalid || e instanceof ImportProblem)
+      return reply({ error: e.message }, 400);
     return reply({ error: "Unable to process this request." }, 500);
   } finally {
     db?.release();

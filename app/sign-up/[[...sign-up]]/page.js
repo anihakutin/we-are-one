@@ -1,4 +1,4 @@
-import { ClerkProvider, SignUp } from "@clerk/nextjs";
+import { SignUp } from "@clerk/nextjs";
 import { redirect } from "next/navigation";
 export const metadata = {
   robots: { index: false },
@@ -12,12 +12,10 @@ export default function Auth() {
   )
     redirect("/");
   return (
-    <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
-      <main
-        style={{ display: "grid", minHeight: "100dvh", placeItems: "center" }}
-      >
-        <SignUp routing="path" path="/sign-up" fallbackRedirectUrl="/#tree" />
-      </main>
-    </ClerkProvider>
+    <main
+      style={{ display: "grid", minHeight: "100dvh", placeItems: "center" }}
+    >
+      <SignUp routing="path" path="/sign-up" fallbackRedirectUrl="/dashboard" />
+    </main>
   );
 }
