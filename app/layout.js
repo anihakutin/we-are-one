@@ -3,6 +3,8 @@ import "@fontsource/lora/400.css";
 import "@fontsource/lora/500.css";
 import "@fontsource/lora/400-italic.css";
 import "./site.css";
+import { SpeedInsights } from "@vercel/speed-insights/next";
+
 export const metadata = {
   title: "We Are One · Jewish Family Tree",
   description:
@@ -11,7 +13,10 @@ export const metadata = {
 export default function Layout({ children }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <SpeedInsights />
+      </body>
     </html>
   );
 }
