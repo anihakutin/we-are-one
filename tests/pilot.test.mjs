@@ -113,3 +113,20 @@ test("transactional review, separation of duties and chain through shared identi
   assert.equal(l.name, "Leah Rosen");
   assert.deepEqual(await ancestors(db, l.id), []);
 });
+
+import { verifiedMember } from "../lib/access.mjs";
+test("email access requires Clerk verification of the exact primary address", () => {
+  const user = {
+    primaryEmailAddress: {
+      emailAddress: "Pilot@example.org",
+      verification: { status: "unverified" },
+    },
+  };
+  const list = "member@example.org, pilot@example.org";
+  assert.equal(verifiedMember(user, list), false);
+  user.primaryEmailAddress.verification.status = "verified";
+  assert.equal(verifiedMember(user, list), true);
+  assert.equal(verifiedMember(user, "pilot@example.org.fake"), false);
+  assert.equal(verifiedMember(null, list), false);
+  assert.equal(verifiedMember(user, undefined), false);
+});

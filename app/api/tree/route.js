@@ -1,4 +1,5 @@
-import { auth } from "@clerk/nextjs/server";
+import { verifiedMember } from "../../../lib/access.mjs";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { Pool } from "pg";
 import { attachDatabasePool } from "@vercel/functions";
 import { z } from "zod";
@@ -37,7 +38,11 @@ export async function POST(req) {
   )
     return reply({ error: "Invalid request" }, 403);
   const { userId } = await auth();
-  if (!userId || !includesUser(process.env.PILOT_USERS, userId))
+  if (
+    !userId ||
+    (!includesUser(process.env.PILOT_USERS, userId) &&
+      !verifiedMember(await currentUser(), process.env.PILOT_EMAILS))
+  )
     return reply({ error: "An invitation is required for this pilot." }, 403);
   const reviewer = includesUser(process.env.REVIEWER_USERS, userId);
   let db;

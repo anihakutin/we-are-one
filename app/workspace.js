@@ -1,98 +1,9 @@
 "use client";
 import { useState, useEffect } from "react";
-import { SignInButton, useAuth, UserButton } from "@clerk/nextjs";
+import { SignInButton, SignUpButton, useAuth, UserButton } from "@clerk/nextjs";
 import { example } from "../lib/example.mjs";
-import { readGedcom } from "../lib/gedcom.mjs";
-import { Upload, LockKeyhole, ArrowRight } from "lucide-react";
-function Preview({ choose }) {
-  const [tree, set] = useState(),
-    [error, fail] = useState("");
-  async function load(file) {
-    set(null);
-    fail("");
-    if (!file) return;
-    try {
-      if (file.size > 2_000_000) throw Error("Use a GEDCOM file under 2 MB.");
-      set(
-        readGedcom(
-          new TextDecoder("utf-8", { fatal: true }).decode(
-            await file.arrayBuffer(),
-          ),
-        ),
-      );
-    } catch (e) {
-      fail(e.message);
-    }
-  }
-  const people = new Map(tree?.people.map((p) => [p.id, p]));
-  return (
-    <>
-      <label className="row">
-        <Upload />
-        <span>
-          Preview a GEDCOM file
-          <input
-            type="file"
-            accept=".ged,.gedcom"
-            onChange={(e) => load(e.target.files[0])}
-          />
-        </span>
-      </label>
-      <p>
-        UTF-8, up to 2 MB. Reads names, birth and death dates, and family
-        references locally. Other fields are ignored.
-      </p>
-      <div className="actions">
-        {["Levin", "Rosen"].map((name) => (
-          <button
-            key={name}
-            className="outline"
-            onClick={async () =>
-              load(
-                await (await fetch("/" + name.toLowerCase() + ".ged")).blob(),
-              )
-            }
-          >
-            Load {name} sample
-          </button>
-        ))}
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {tree && (
-        <>
-          <h3 className="note">
-            {tree.people.length} people · {tree.links.length} unverified links ·{" "}
-            {tree.warnings.length} warnings
-          </h3>
-          {tree.warnings.slice(0, 5).map((w, i) => (
-            <p key={i}>{w}</p>
-          ))}
-          {tree.links.slice(0, 50).map(({ parent, child }, i) => {
-            const a = people.get(parent),
-              b = people.get(child);
-            return (
-              <div className="note" key={i}>
-                {a.name || a.id} → {b.name || b.id}
-                {choose && (
-                  <button className="plain" onClick={() => choose([a, b])}>
-                    Prepare link
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          {tree.links.length > 50 && <p>Showing the first 50 links.</p>}
-          {!tree.links.length &&
-            tree.people
-              .slice(0, 10)
-              .map((person) => (
-                <p key={person.id}>{person.name || person.id}</p>
-              ))}
-        </>
-      )}
-    </>
-  );
-}
+
+import { LockKeyhole, ArrowRight } from "lucide-react";
 async function call(action, data) {
   const res = await fetch("/api/tree", {
     method: "POST",
@@ -341,11 +252,17 @@ function Pilot({ demo }) {
       <>
         <h2>Private pilot</h2>
         <p>
-          Invited testers can try the review workflow with fictional records.
+          Use your invited email address. New here? Create an account with that
+          email first. Use fictional records only.
         </p>
-        <SignInButton mode="redirect">
-          <button className="primary">Sign in</button>
-        </SignInButton>
+        <div className="actions">
+          <SignInButton mode="redirect" forceRedirectUrl="/#pilot">
+            <button className="primary">Sign in</button>
+          </SignInButton>
+          <SignUpButton mode="redirect" forceRedirectUrl="/#pilot">
+            <button className="outline">Create account</button>
+          </SignUpButton>
+        </div>
         <button className="row" onClick={demo}>
           Explore without an account <ArrowRight />
         </button>
@@ -432,7 +349,6 @@ function Pilot({ demo }) {
                 >
                   Enter manually <ArrowRight />
                 </button>
-                <Preview choose={edit} />
               </>
             ))}
           {mode === "Explore" &&
@@ -530,19 +446,17 @@ function Pilot({ demo }) {
     </>
   );
 }
-export default function Workspace({ active, login, demo }) {
+export default function Workspace({ active, demo }) {
   if (active) return <Pilot demo={demo} />;
   return (
     <>
       <div className="tag">We Are One · Preview</div>
-      <h2>{login ? "Private accounts" : "Add your tree"}</h2>
+      <h2>Private accounts</h2>
       <div className="note">
         <LockKeyhole />
-        {login
-          ? "Sign-in opens with the private pilot. You can try the fictional review without an account."
-          : "Preview your tree on this device. Nothing is uploaded or saved. Submissions are closed during development."}
+        Sign-in opens with the private pilot. You can try the fictional review
+        without an account.
       </div>
-      {!login && <Preview />}
       <button style={{ marginTop: 20 }} className="primary" onClick={demo}>
         Explore the fictional demo <ArrowRight />
       </button>

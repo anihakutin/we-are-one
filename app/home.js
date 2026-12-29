@@ -7,15 +7,15 @@ import {
   X,
   ShieldCheck,
   FileSearch,
-  GitFork,
   BookOpen,
-  LockKeyhole,
+  Copy,
   Network,
-  Upload,
+  MessagesSquare,
   ChevronRight,
   Play,
   RotateCcw,
 } from "lucide-react";
+import AgentButton from "./agent-button";
 import Workspace from "./workspace";
 const family = [
   [
@@ -56,9 +56,9 @@ const family = [
 ];
 const steps = [
   [
-    Upload,
-    "Add your tree",
-    "Import a GEDCOM file or enter a family connection by hand.",
+    MessagesSquare,
+    "Begin with your agent",
+    "Copy the starter prompt into any AI chat and begin with a relative you remember.",
   ],
   [
     FileSearch,
@@ -87,7 +87,7 @@ const faq = [
   ],
   [
     "Can living relatives appear in the shared tree?",
-    "No. Living relatives and people whose living status is unknown are excluded. The public demo never uploads your GEDCOM file.",
+    "No. Living relatives and people whose living status is unknown are excluded. Use placeholders for living people when talking with your agent.",
   ],
   [
     "What if records are missing?",
@@ -378,9 +378,7 @@ export default function Home({ active = false }) {
             <button className="plain signin" onClick={() => open("login")}>
               Sign in
             </button>
-            <button className="primary add" onClick={() => open("add")}>
-              <Plus /> Add your tree
-            </button>
+            <AgentButton header />
             <button
               className="mobile"
               aria-label="Menu"
@@ -416,15 +414,13 @@ export default function Home({ active = false }) {
               at a time.
             </p>
             <div className="actions">
-              <button className="primary" onClick={() => open("add")}>
-                <GitFork className="fork" /> Add your tree
-              </button>
+              <AgentButton />
               <button className="outline" onClick={() => open("start")}>
                 <Play /> Explore demo
               </button>
             </div>
             <div className="privacy">
-              <LockKeyhole /> Private by default. Every link reviewed.
+              <Copy /> Copy a prompt to paste into any AI chat.
             </div>
           </div>
           <Tree open={open} />
@@ -487,10 +483,10 @@ export default function Home({ active = false }) {
       </footer>
       {modal !== null && (
         <Modal close={() => show(null)}>
-          {["add", "login"].includes(modal) ? (
+          {modal === "login" ? (
             <Workspace
               active={active}
-              login={modal === "login"}
+
               demo={() => show("start")}
             />
           ) : (

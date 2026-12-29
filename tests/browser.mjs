@@ -9,6 +9,7 @@ try {
   for (const width of [1360, 390]) {
     const p = await browser.newPage({ viewport: { width, height: 840 } });
     p.setDefaultTimeout(10000);
+    await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto(base, { waitUntil: "networkidle" });
@@ -37,13 +38,27 @@ try {
     await p.locator(".p2").click();
     await p.getByText("Son of Isaac and Chana").waitFor();
     await p.keyboard.press("Escape");
-    await click("Add your tree");
-    await click("Load Levin sample");
-    await p.getByText(/4 people · 3 unverified/).waitFor();
-    await click("Load Rosen sample");
-    await p.getByText(/2 people · 1 unverified/).waitFor();
-    await p.locator("input[type=file]").setInputFiles("public/levin.ged");
-    await p.getByText(/4 people · 3 unverified/).waitFor();
+    const triggers = p.getByRole("button", { name: "Begin with your agent" });
+    assert.equal(await triggers.count(), width === 390 ? 1 : 2);
+    for (const trigger of await triggers.all()) {
+      await trigger.click();
+      await p
+        .getByRole("status")
+        .filter({ hasText: "Prompt copied." })
+        .first()
+        .waitFor();
+      assert.match(
+        await p.evaluate(() => navigator.clipboard.readText()),
+        /independent documentary sources/,
+      );
+    }
+    assert.equal(await p.locator("input[type=file]").count(), 0);
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", { value: undefined }),
+    );
+    await triggers.last().click();
+    await p.getByRole("textbox", { name: "Starter prompt" }).waitFor();
+    await click("Close prompt");
     assert.equal(
       (
         await p.request.post(base + "/api/tree", {

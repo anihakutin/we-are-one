@@ -8,7 +8,7 @@ An interactive public demo of documented Jewish ancestry and an optional invite-
 2. In the project’s **Storage** tab, create or connect **Neon Postgres** through the Marketplace. Pick a region near the Vercel Function region and a dedicated synthetic database. Connect only the intended environment. Check **Settings → Environment Variables** for the pooled `DATABASE_URL`. If the integration added a prefix, set the expected name to that pooled URL. Keep TLS enabled.
 3. Open the connected database in Neon. In **SQL Editor**, select the correct branch and database, paste [scripts/schema.sql](scripts/schema.sql) and run it. The schema is idempotent. This path requires no migration credentials in Vercel or chat.
 4. Create or connect a [Clerk application](https://dashboard.clerk.com/). Configure its production domain per Clerk's dashboard. Under **Configure → Restrictions**, select restricted sign-up and invite testers from **Users**. Use a separate Clerk development instance for local testing. Require MFA for reviewers. In Clerk **API Keys**, find the Next.js publishable and secret keys. Set the matching Vercel project variables below for Production. Avoid the public prefix on secrets.
-5. Invite at least three distinct testers, one contributor and two reviewers. Copy Clerk user IDs from Users after account creation. Even if an invitation is accepted, a user cannot access the API until allowlisted.
+5. Invite at least three distinct testers, one contributor and two reviewers. Use verified primary emails for contributor access or copy Clerk user IDs from Users after account creation. Even if an invitation is accepted, a user cannot access the API until allowlisted.
 6. Set the allowlists and flag below in Vercel **Settings → Environment Variables**. Redeploy from **Deployments** after changing settings. Check the public demo in a signed-out browser. Test an unlisted account as well. Use separate credentials and databases for any preview deployment.
 
 | Variable | Purpose |
@@ -16,6 +16,7 @@ An interactive public demo of documented Jewish ancestry and an optional invite-
 | DATABASE_URL | Neon pooled PostgreSQL connection, server only |
 | NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY | Clerk browser key |
 | CLERK_SECRET_KEY | Clerk server key, mark sensitive |
+| PILOT_EMAILS | Comma-separated verified primary email addresses for contributors. Store as a server-side sensitive variable. |
 | PILOT_USERS | Comma-separated Clerk user IDs, including reviewers |
 | REVIEWER_USERS | Comma-separated subset of PILOT_USERS |
 | ENABLE_PILOT | Set to `true` only for the configured invite-only environment |
@@ -24,7 +25,7 @@ A personal Vercel API token is unnecessary for GitHub deployment. Keep all crede
 
 ## Pilot walkthrough
 
-* **Contributor** — Choose Sign in, then Add your tree after returning. In Add link choose the Rosen–Levin example, inspect the fictional evidence and submit. Or load a sample GEDCOM and prepare an individual link. Search for existing people before submitting a new link. Matching names and birth years only shortlist candidates. Existing person IDs are selected explicitly and require reviewer confirmation. Name variants and duplicate identities are not merged automatically.
+* **Contributor** — Choose Sign in. Use Create account the first time with the invited email. In Add link choose the Rosen–Levin example, inspect the fictional evidence and submit. Or prepare an individual link manually. Search for existing people before submitting a new link. Matching names and birth years only shortlist candidates. Existing person IDs are selected explicitly and require reviewer confirmation. Name variants and duplicate identities are not merged automatically.
 * **Two other accounts** — Each opens Review, assesses the identities, informants, record independence, alternative explanations and missing information, and writes their own decision. One hold closes the packet. Resubmit corrections as a new packet. Two approvals create a link in a transaction. The database retains the immutable submission, votes and citations. Reopen the workspace to refresh.
 * **Explore** — Look up Miriam Levin, 1910. Expand a relationship to inspect the two citations and reviewer reasoning, then follow the branch until the documented path ends. Only pilot accounts can see this graph. The public fictional simulation is independent and does not cast real votes.
 
@@ -34,6 +35,10 @@ Use Node 24 and run `npm ci`, then `npm run dev`. Run `npm test` for parser, val
 
 ## Boundaries
 
-This is a synthetic pilot. Do not accept real personal data. The fictional-data checkbox is a user attestation. The service cannot detect all real names or copied sources. The parser previews a UTF-8 GEDCOM subset under 2 MB, lists up to 50 links and does not ingest files on the server. The server accepts one bounded evidence packet per request. Name search is case-insensitive with a two-year window. Parent birth years must precede child birth years. Path traversal returns a single generation per query. Queue views show the oldest 20 open reviews and the latest 25 personal submissions.
+This is a synthetic pilot. Do not accept real personal data. The fictional-data checkbox is a user attestation. The service cannot detect all real names or copied sources. Begin with your agent copies a text prompt locally for use with a separate assistant. There is no automatic submission or file upload. The GEDCOM parser is retained as an internal library only. The server accepts one bounded evidence packet per request. Name search is case-insensitive with a two-year window. Parent birth years must precede child birth years. Path traversal returns a single generation per query. Queue views show the oldest 20 open reviews and the latest 25 personal submissions.
 
 Vercel serves the static landing page and runs the authenticated API with Fluid compute. The function uses a small connection pool and Neon’s pooled endpoint. Vercel Blob and Queues are deferred until bulk file ingestion. There is no production-scale performance claim. Before real uploads, implement document storage and access controls, independent archival checks, private workspace isolation, abuse controls, identity adjudication, corrections and withdrawal, rights review, backup/restore tests, privacy review and scale testing. See the [longer-term proposal](docs/global-tree-proposal.md).
+
+## Attribution
+
+The Claude, OpenAI and Grok marks are from @lobehub/icons-static-svg 1.107.0 ([MIT](public/agents/LICENSE)). Trademarks belong to their respective owners. The copyable prompt works independently of these services.
