@@ -1,3 +1,4 @@
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/lora/400.css";
 import "@fontsource/lora/500.css";
