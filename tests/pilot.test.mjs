@@ -10,10 +10,16 @@ import {
   dashboard,
   candidates,
   ancestors,
+  latest,
 } from "../lib/pilot.mjs";
 const data = () => ({
   id: crypto.randomUUID(),
-  synthetic: true,
+  publish: true,
+  deceased: true,
+  deathEvidence: {
+    parent: "Death register record filing of mother number 418",
+    child: "Burial register record number 821 chapter 4",
+  },
   kind: "recorded parent",
   parent: { name: "Rivka Rosen", born: 1886, place: "Kovno" },
   child: { name: "Miriam Levin", born: 1910, place: "New York" },
@@ -51,7 +57,10 @@ test("GEDCOM imports remain independent and unverified", async () => {
 test("repeated evidence, impossible years and forged approvals fail validation", () => {
   const p = data();
   assert.throws(() => packet.parse({ ...p, status: "approved" }));
-  assert.throws(() => packet.parse({ ...p, synthetic: false }));
+  assert.throws(() => packet.parse({ ...p, synthetic: true }));
+  assert.throws(() => packet.parse({ ...p, publish: false }));
+  assert.throws(() => packet.parse({ ...p, deceased: false }));
+  assert.throws(() => packet.parse({ ...p, deathEvidence: undefined }));
   assert.throws(() => packet.parse({ ...p, child: p.parent }));
   p.sources[1].root = "ny-1910-84";
   assert.throws(() => packet.parse(p));
@@ -95,7 +104,25 @@ test("transactional review, separation of duties and chain through shared identi
   const [m] = await candidates(db, "miriam levin", 1911);
   const [r] = await ancestors(db, m.id);
   assert.equal(r.name, "Rivka Rosen");
-  assert.equal(r.conclusions.length, 2);
+  assert.deepEqual(Object.keys(r).sort(), [
+    "born",
+    "id",
+    "kind",
+    "name",
+    "place",
+  ]);
+  assert.equal((await latest(db)).length, 1);
+  assert.equal(JSON.stringify(await latest(db)).includes("sources"), false);
+  await db.query(
+    "UPDATE packets SET data= data || '{\"synthetic\":true}'::jsonb WHERE id=$1",
+    [p.id],
+  );
+  assert.deepEqual(await latest(db), []);
+  assert.deepEqual(await candidates(db, "Miriam Levin", 1910), []);
+  assert.deepEqual(await ancestors(db, m.id), []);
+  await db.query("UPDATE packets SET data=data-'synthetic' WHERE id=$1", [
+    p.id,
+  ]);
   const q = {
     ...data(),
     child: { ...p.parent, existing: r.id },
@@ -114,19 +141,57 @@ test("transactional review, separation of duties and chain through shared identi
   assert.deepEqual(await ancestors(db, l.id), []);
 });
 
-import { verifiedMember } from "../lib/access.mjs";
-test("email access requires Clerk verification of the exact primary address", () => {
+import { verifiedEmail, permissions, manage } from "../lib/access.mjs";
+test("a verified primary email is required even for public access", () => {
   const user = {
     primaryEmailAddress: {
-      emailAddress: "Pilot@example.org",
+      emailAddress: "Alice@Example.org",
       verification: { status: "unverified" },
     },
   };
-  const list = "member@example.org, pilot@example.org";
-  assert.equal(verifiedMember(user, list), false);
+  assert.equal(verifiedEmail(user), null);
+  assert.equal(verifiedEmail(null), null);
+  assert.equal(
+    verifiedEmail({
+      primaryEmailAddress: {
+        emailAddress: "test+clerk_test@example.org",
+        verification: { status: "verified" },
+      },
+    }),
+    null,
+  );
   user.primaryEmailAddress.verification.status = "verified";
-  assert.equal(verifiedMember(user, list), true);
-  assert.equal(verifiedMember(user, "pilot@example.org.fake"), false);
-  assert.equal(verifiedMember(null, list), false);
-  assert.equal(verifiedMember(user, undefined), false);
+  assert.equal(verifiedEmail(user), "alice@example.org");
+});
+test("only administrators can grant, change or revoke roles and the owner is protected", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(await readFile("scripts/schema.sql", "utf8"));
+  const owner = "owner@example.org",
+    admin = "admin@example.org",
+    reader = "reader@example.org";
+  const grant = (actor, email, role) =>
+    db.transaction((tx) =>
+      manage(tx, { id: actor, email: actor }, owner, "assign", { email, role }),
+    );
+  const access = (email, id = email) => permissions(db, id, email, owner);
+  assert.equal((await access(reader)).reviewer, false);
+  await assert.rejects(grant(reader, reader, "admin"));
+  await assert.rejects(
+    manage(db, { id: reader, email: reader }, owner, "staff"),
+  );
+  await grant(owner, admin.toUpperCase(), "admin");
+  assert.equal((await access(admin)).admin, true);
+  assert.equal((await access(admin, "recycled")).admin, false);
+  await grant(admin, reader, "reviewer");
+  assert.equal((await access(reader)).reviewer, true);
+  assert.equal((await access(reader)).admin, false);
+  await assert.rejects(grant(reader, admin, "remove"));
+  await assert.rejects(grant(admin, owner, "remove"));
+  await assert.rejects(grant(admin, admin, "reviewer"));
+  await grant(admin, reader, "remove");
+  assert.equal((await access(reader)).reviewer, false);
+  await grant(owner, admin, "reviewer");
+  assert.equal((await access(admin)).admin, false);
+  assert.equal((await db.query("SELECT * FROM staff_events")).rows.length, 4);
 });

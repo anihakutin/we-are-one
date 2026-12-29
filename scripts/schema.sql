@@ -32,3 +32,28 @@ CREATE TABLE IF NOT EXISTS links (
 );
 CREATE INDEX IF NOT EXISTS ancestry ON links(child,kind);
 CREATE INDEX IF NOT EXISTS descendants ON links(parent);
+
+CREATE TABLE IF NOT EXISTS staff (
+ email text PRIMARY KEY CHECK (email = lower(email)),
+ role text NOT NULL CHECK (role IN ('admin','reviewer')),
+ user_id text UNIQUE,
+ assigned_by text NOT NULL,
+ assigned_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS staff_events (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ actor text NOT NULL,
+ email text NOT NULL,
+ action text NOT NULL,
+ changed_at timestamptz NOT NULL DEFAULT now()
+);
+-- Legacy training packets never qualified for publication.
+CREATE OR REPLACE VIEW published_people AS
+ SELECT p.id,p.name,p.born,p.place FROM people p JOIN packets a ON p.origin=a.id
+ WHERE a.status='approved' AND a.data @> '{"publish":true,"deceased":true}'::jsonb AND NOT (a.data ? 'synthetic');
+CREATE OR REPLACE VIEW published_links AS
+ SELECT l.parent,l.child,l.kind,a.created_at
+ FROM links l JOIN packets a ON l.packet=a.id
+ JOIN published_people p ON p.id=l.parent JOIN published_people c ON c.id=l.child
+ WHERE a.status='approved' AND a.data @> '{"publish":true,"deceased":true}'::jsonb AND NOT (a.data ? 'synthetic');
+CREATE INDEX IF NOT EXISTS published_order ON packets(created_at DESC) WHERE status='approved';

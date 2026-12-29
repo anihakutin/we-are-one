@@ -849,3 +849,35 @@ header .agents span {
     gap: 4px;
   }
 }
+.join {
+  justify-content: center;
+  margin: -16px auto 55px;
+  padding: 0 15px;
+}
+.staff,
+.recent {
+  margin-top: 24px;
+  overflow-wrap: anywhere;
+}
+.staffRow {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.staffRow small {
+  display: block;
+  margin-block: 6px;
+}
+.staffRow select {
+  width: auto;
+}
+dialog details {
+  overflow-wrap: anywhere;
+}
+dialog legend {
+  text-transform: capitalize;
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  nav a[href="#standards"] {
+    display: none;
+  }
+}

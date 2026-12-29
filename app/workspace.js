@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
 import { SignInButton, SignUpButton, useAuth, UserButton } from "@clerk/nextjs";
-import { example } from "../lib/example.mjs";
 
 import { LockKeyhole, ArrowRight } from "lucide-react";
 async function call(action, data) {
@@ -67,16 +66,9 @@ function Finder({ onPick, run }) {
     </>
   );
 }
-function Packet({ seed, run, save }) {
-  const sample = seed === "demo" ? example : null;
+function Packet({ run, save }) {
   const [people, set] = useState(() =>
-    sample
-      ? [sample.parent, sample.child]
-      : seed.map((p) => ({
-          name: p.name,
-          born: p.birth.match(/\d{4}/)?.[0] || "",
-          place: "",
-        })),
+    roles.map(() => ({ name: "", born: "", place: "" })),
   );
   const [id] = useState(() => crypto.randomUUID());
   const [search, select] = useState(null);
@@ -127,10 +119,16 @@ function Packet({ seed, run, save }) {
               excerpt: f["excerpt" + i],
             })),
             research: f.research,
-            synthetic: true,
+            publish: f.publish === "on",
+            deceased: f.deceased === "on",
+            deathEvidence: { parent: f.parentDeath, child: f.childDeath },
           });
         }}
       >
+        <p>
+          Submit one parent and child at a time. Use deceased people only. Leave
+          out living relatives, exact addresses and restricted material.
+        </p>
         {roles.map((role, i) => (
           <fieldset key={role}>
             <legend>{role}</legend>
@@ -161,6 +159,15 @@ function Packet({ seed, run, save }) {
                 ? "Remove candidate"
                 : "Look up existing person"}
             </button>
+            <label>
+              Evidence of death for this {role}
+              <textarea
+                name={role + "Death"}
+                minLength={30}
+                required
+                placeholder="Cite the register, burial entry or other supporting record."
+              />
+            </label>
           </fieldset>
         ))}
         <label>
@@ -178,29 +185,15 @@ function Packet({ seed, run, save }) {
             <legend>Independent record {i + 1}</legend>
             <label>
               Underlying original record ID
-              <input
-                defaultValue={sample?.sources[i].root}
-                name={"root" + i}
-                required
-              />
+              <input name={"root" + i} required />
             </label>
             <label>
               Archive, collection, date and entry locator
-              <textarea
-                defaultValue={sample?.sources[i].citation}
-                name={"citation" + i}
-                required
-                minLength={10}
-              />
+              <textarea name={"citation" + i} required minLength={10} />
             </label>
             <label>
               Relevant passage and informant
-              <textarea
-                defaultValue={sample?.sources[i].excerpt}
-                name={"excerpt" + i}
-                required
-                minLength={10}
-              />
+              <textarea name={"excerpt" + i} required minLength={10} />
             </label>
           </fieldset>
         ))}
@@ -209,28 +202,168 @@ function Packet({ seed, run, save }) {
           connection
           <textarea
             name="research"
-            defaultValue={sample?.research}
+
             required
             minLength={30}
           />
         </label>
         <label className="row">
-          <input type="checkbox" required />I am submitting fictional people and
-          evidence only for pilot review.
+          <input type="checkbox" name="deceased" required />
+          Both people are documented as deceased, and I have permission to share
+          the submitted material with reviewers.
+        </label>
+        <label className="row">
+          <input type="checkbox" name="publish" required />I authorize
+          publication of their names, birth years, birthplaces and relationship
+          to anyone with a verified email after two independent approvals.
         </label>
         <button className="primary">Send for review</button>
       </form>
     </>
   );
 }
-function Pilot({ demo }) {
+function Staff({ run, email, owner }) {
+  const [list, update] = useState(null);
+  const [msg, notify] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    run(async () => update(await call("staff")));
+  }, []);
+  function assign(address, role, form) {
+    if (busy) return;
+    setBusy(true);
+    notify("");
+    run(async () => {
+      update(await call("assign", { email: address.trim(), role }));
+      form?.reset();
+      notify(
+        role === "remove"
+          ? "Staff access removed."
+          : "Role saved. Ask them to sign in with this verified address.",
+      );
+    }).finally(() => setBusy(false));
+  }
+  return (
+    <section className="staff">
+      <h3>Manage access</h3>
+      <p>
+        Signed in as {email} · {owner ? "Owner" : "Administrator"}
+      </p>
+      <p>
+        Admins can manage access and review links. Reviewers can review links.
+        Saving a role grants access when the person signs in. No email is sent.
+      </p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          assign(f.get("email"), f.get("role"), e.currentTarget);
+        }}
+      >
+        <label>
+          Email address
+          <input
+            name="email"
+            required
+            type="email"
+            maxLength={254}
+            placeholder="name@example.org"
+          />
+        </label>
+        <label>
+          Role
+          <select name="role">
+            <option value="reviewer">Reviewer</option>
+            <option value="admin">Administrator</option>
+          </select>
+        </label>
+        <button className="primary" disabled={busy}>
+          Save role
+        </button>
+      </form>
+      <p role="status">{msg}</p>
+      {list?.length === 0 && <p>No additional staff yet.</p>}
+      {list?.map((member) => (
+        <div className="staffRow" key={member.email}>
+          <b>{member.email}</b>
+          <small>{member.active ? "Active" : "Awaiting sign-in"}</small>
+          {member.email !== email ? (
+            <div className="actions">
+              <select
+                aria-label={"Role for " + member.email}
+                disabled={busy}
+                value={member.role}
+                onChange={(e) => assign(member.email, e.target.value)}
+              >
+                <option value="reviewer">Reviewer</option>
+                <option value="admin">Administrator</option>
+              </select>
+              <button
+                className="plain"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Remove staff access for " + member.email + "?",
+                    )
+                  )
+                    assign(member.email, "remove");
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <p>Your administrator account</p>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+function Latest({ run, onPick }) {
+  const [rows, set] = useState();
+  useEffect(() => {
+    run(async () => set(await call("latest")));
+  }, []);
+  return (
+    <section className="recent">
+      <h3>Recently approved</h3>
+      {!rows ? (
+        <p>Loading connections…</p>
+      ) : rows.length ? (
+        rows.map((p, i) => (
+          <button key={i} className="row" onClick={() => onPick(p)}>
+            <span>
+              <b>{p.parent}</b>
+              {p.kind} of {p.name} · {p.born}
+            </span>
+            <ArrowRight />
+          </button>
+        ))
+      ) : (
+        <p>
+          The shared tree is waiting for its first reviewed connection. The
+          fictional demo stays separate.
+        </p>
+      )}
+    </section>
+  );
+}
+
+const views = {
+  tree: "Shared tree",
+  submit: "Submit",
+  admin: "Admin",
+  login: "My links",
+};
+function Dashboard({ demo, initial }) {
   const { isSignedIn, isLoaded, userId } = useAuth();
   const [dash, set] = useState(),
     [error, fail] = useState(""),
-    [seed, edit] = useState(),
     [path, trace] = useState([]),
     [edges, list] = useState([]),
-    [mode, go] = useState("My tree");
+    [mode, go] = useState(views[initial]);
   async function run(fn) {
     fail("");
     try {
@@ -240,7 +373,10 @@ function Pilot({ demo }) {
     }
   }
   async function refresh() {
-    set(await call("dashboard"));
+    const next = await call("dashboard");
+    set(next);
+    if (!next.admin && mode === "Admin") go("My links");
+    if (!next.reviewer && mode === "Review") go("My links");
   }
   useEffect(() => {
     set(null);
@@ -250,21 +386,27 @@ function Pilot({ demo }) {
   if (!isSignedIn)
     return (
       <>
-        <h2>Private pilot</h2>
+        <h2>
+          {initial === "tree"
+            ? "Explore the shared tree"
+            : initial === "submit"
+              ? "Submit a connection"
+              : "Your dashboard"}
+        </h2>
         <p>
-          Use your invited email address. New here? Create an account with that
-          email first. Use fictional records only.
+          Anyone can join. Create an account and verify your email to view
+          approved connections or submit your own. Already registered? Sign in.
         </p>
         <div className="actions">
-          <SignInButton mode="redirect" forceRedirectUrl="/#pilot">
+          <SignInButton mode="redirect" forceRedirectUrl={"/#" + initial}>
             <button className="primary">Sign in</button>
           </SignInButton>
-          <SignUpButton mode="redirect" forceRedirectUrl="/#pilot">
+          <SignUpButton mode="redirect" forceRedirectUrl={"/#" + initial}>
             <button className="outline">Create account</button>
           </SignUpButton>
         </div>
         <button className="row" onClick={demo}>
-          Explore without an account <ArrowRight />
+          Try the fictional demo <ArrowRight />
         </button>
       </>
     );
@@ -280,15 +422,16 @@ function Pilot({ demo }) {
   return (
     <>
       <UserButton />
-      <h2>Fictional data pilot</h2>
+      <h2>{mode}</h2>
       {dash && (
         <>
           <div className="actions">
             {[
-              "My tree",
-              "Add link",
-              "Explore",
+              "My links",
+              "Submit",
+              "Shared tree",
               ...(dash.reviewer ? ["Review"] : []),
+              ...(dash.admin ? ["Admin"] : []),
             ].map((x) => (
               <button
                 key={x}
@@ -302,10 +445,13 @@ function Pilot({ demo }) {
               </button>
             ))}
           </div>
-          {mode === "My tree" && (
+          {mode === "My links" && (
             <>
               {!dash.mine.length && (
-                <p>Start with Add link to submit a fictional relationship.</p>
+                <p>
+                  Choose Submit to document a relationship between two deceased
+                  relatives.
+                </p>
               )}
               {dash.mine.map(({ id, data, status, feedback }) => (
                 <div className="note" key={id}>
@@ -315,45 +461,31 @@ function Pilot({ demo }) {
               ))}
             </>
           )}
-          {mode === "Add link" &&
-            (seed ? (
-              <Packet
-                seed={seed}
-                run={run}
-                save={(data) =>
-                  run(async () => {
-                    await call("submit", data);
-                    edit(null);
-                    go("My tree");
-                    await refresh();
-                  })
-                }
-              />
-            ) : (
+          {mode === "Admin" && dash.admin && (
+            <Staff run={run} email={dash.email} owner={dash.owner} />
+          )}
+          {mode === "Submit" && (
+            <Packet
+              run={run}
+              save={(data) =>
+                run(async () => {
+                  await call("submit", data);
+                  go("My links");
+                  await refresh();
+                })
+              }
+            />
+          )}
+          {mode === "Shared tree" &&
+            (!path.length ? (
               <>
                 <p>
-                  Choose one proposed link for review. Only the details you
-                  confirm in the next step are sent.
+                  Search for a documented relative or open an approved
+                  connection to trace their ancestors.
                 </p>
-                <button className="row" onClick={() => edit("demo")}>
-                  Try the Rosen–Levin evidence packet <ArrowRight />
-                </button>
-                <button
-                  className="row"
-                  onClick={() =>
-                    edit([
-                      { name: "", birth: "" },
-                      { name: "", birth: "" },
-                    ])
-                  }
-                >
-                  Enter manually <ArrowRight />
-                </button>
+                <Finder run={run} onPick={(p) => ascend([p])} />
+                <Latest run={run} onPick={(p) => ascend([p])} />
               </>
-            ))}
-          {mode === "Explore" &&
-            (!path.length ? (
-              <Finder run={run} onPick={(p) => ascend([p])} />
             ) : (
               <>
                 <p>{path.map((p) => p.name).join(" ← ")}</p>
@@ -369,10 +501,9 @@ function Pilot({ demo }) {
                     <summary>
                       {e.name} · {e.kind}
                     </summary>
-                    <Evidence sources={e.sources} />
-                    {e.conclusions.map((c, j) => (
-                      <p key={j}>{c}</p>
-                    ))}
+                    <p>
+                      Born {e.born} · {e.place} · Approved by two reviewers
+                    </p>
                     <button
                       className="row"
                       onClick={() => ascend([...path, e])}
@@ -384,6 +515,7 @@ function Pilot({ demo }) {
               </>
             ))}
           {mode === "Review" &&
+            dash.reviewer &&
             (!dash.queue.length ? (
               <p>No links awaiting your review.</p>
             ) : (
@@ -401,6 +533,9 @@ function Pilot({ demo }) {
                         : "New person"}
                     </p>
                   ))}
+                  <h3>Death records</h3>
+                  <p>Parent · {p.deathEvidence.parent}</p>
+                  <p>Child · {p.deathEvidence.child}</p>
                   <Evidence sources={p.sources} />
                   <p>{p.research}</p>
                   <form
@@ -425,8 +560,9 @@ function Pilot({ demo }) {
                     </label>
                     <label className="row">
                       <input name="checked" type="checkbox" />I checked both
-                      identities, independent records, search coverage and
-                      resolved conflicts.
+                      identities, death records, independent evidence, search
+                      coverage and conflicts. The names, years, birthplaces and
+                      relationship are safe to publish.
                     </label>
                     <div className="actions">
                       <button className="primary" value="approve">
@@ -446,20 +582,25 @@ function Pilot({ demo }) {
     </>
   );
 }
-export default function Workspace({ active, demo }) {
-  if (active) return <Pilot demo={demo} />;
+export default function Workspace({ active, demo, initial }) {
+  if (active) return <Session demo={demo} initial={initial} />;
   return (
     <>
       <div className="tag">We Are One · Preview</div>
       <h2>Private accounts</h2>
       <div className="note">
         <LockKeyhole />
-        Sign-in opens with the private pilot. You can try the fictional review
-        without an account.
+        This environment has no sign-in service. You can still try the fictional
+        review.
       </div>
       <button style={{ marginTop: 20 }} className="primary" onClick={demo}>
         Explore the fictional demo <ArrowRight />
       </button>
     </>
   );
+}
+
+function Session(props) {
+  const { userId } = useAuth();
+  return <Dashboard key={userId || "guest"} {...props} />;
 }

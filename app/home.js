@@ -79,7 +79,7 @@ const steps = [
 const faq = [
   [
     "Who can contribute?",
-    "Anyone researching Jewish family history is welcome, including families of mixed heritage. The public demo uses fictional families. Real family submissions are closed during development.",
+    "Anyone researching Jewish family history is welcome, including families of mixed heritage. The public demo uses fictional families. Verify your email to browse the shared tree or submit a documented parent–child connection. Two independent reviewers must approve each link.",
   ],
   [
     "What counts as independent evidence?",
@@ -355,7 +355,14 @@ export default function Home({ active = false }) {
   const [modal, show] = useState(null),
     [menu, toggle] = useState(false);
   useEffect(() => {
-    if (active && location.hash === "#pilot") show("login");
+    const route = () => {
+      const hash = location.hash.slice(1);
+      if (["admin", "tree", "submit", "login", "pilot"].includes(hash))
+        show(hash === "pilot" ? "login" : hash);
+    };
+    route();
+    window.addEventListener("hashchange", route);
+    return () => window.removeEventListener("hashchange", route);
   }, [active]);
   function open(x) {
     toggle(false);
@@ -369,7 +376,9 @@ export default function Home({ active = false }) {
           <nav className={menu ? "expanded" : ""} onClick={() => toggle(false)}>
             <a href="#how">How it works</a>
             <a href="#standards">Our standards</a>
-            <a href="#faq">FAQ</a>
+            <button className="plain" onClick={() => open("tree")}>
+              Shared tree
+            </button>
             <button className="mobile" onClick={() => open("login")}>
               Sign in
             </button>
@@ -445,6 +454,14 @@ export default function Home({ active = false }) {
           ))}
         </div>
       </section>
+      <div className="actions join">
+        <button className="outline" onClick={() => open("tree")}>
+          Explore the shared tree <ArrowRight />
+        </button>
+        <button className="primary" onClick={() => open("submit")}>
+          <Plus /> Submit a connection
+        </button>
+      </div>
       <section id="standards">
         <div className="wrap section">
           <div className="tag">Our standards</div>
@@ -452,7 +469,7 @@ export default function Home({ active = false }) {
           <p>
             We follow the Genealogical Proof Standard. Reviewers search for
             relevant records, cite each source, compare the evidence, resolve
-            conflicts and explain their conclusion. Our pilot also requires two
+            conflicts and explain their conclusion. We also require two
             independent documentary sources per link.
           </p>
           <button className="outline" onClick={() => open("start")}>
@@ -483,9 +500,10 @@ export default function Home({ active = false }) {
       </footer>
       {modal !== null && (
         <Modal close={() => show(null)}>
-          {modal === "login" ? (
+          {typeof modal === "string" && modal !== "start" ? (
             <Workspace
               active={active}
+              initial={modal}
 
               demo={() => show("start")}
             />

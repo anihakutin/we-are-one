@@ -1,10 +1,16 @@
-import { verifiedMember } from "../../../lib/access.mjs";
+import {
+  permissions,
+  verifiedEmail,
+  manage,
+  AccessDenied,
+} from "../../../lib/access.mjs";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { Pool } from "pg";
 import { attachDatabasePool } from "@vercel/functions";
 import { z } from "zod";
 import {
   dashboard,
+  latest,
   submit,
   review,
   ancestors,
@@ -17,13 +23,6 @@ const reply = (body, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-const includesUser = (list, id) =>
-  Boolean(
-    list
-      ?.split(",")
-      .map((x) => x.trim())
-      .includes(id),
-  );
 export async function POST(req) {
   if (
     process.env.ENABLE_PILOT !== "true" ||
@@ -31,20 +30,17 @@ export async function POST(req) {
     !process.env.CLERK_SECRET_KEY ||
     !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
   )
-    return reply({ error: "Private pilot is closed" }, 403);
+    return reply({ error: "Accounts are unavailable" }, 403);
   if (
     req.headers.get("origin") !== new URL(req.url).origin ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return reply({ error: "Invalid request" }, 403);
   const { userId } = await auth();
-  if (
-    !userId ||
-    (!includesUser(process.env.PILOT_USERS, userId) &&
-      !verifiedMember(await currentUser(), process.env.PILOT_EMAILS))
-  )
-    return reply({ error: "An invitation is required for this pilot." }, 403);
-  const reviewer = includesUser(process.env.REVIEWER_USERS, userId);
+  const email = userId && verifiedEmail(await currentUser());
+  if (!email)
+    return reply({ error: "Sign in with a verified email address." }, 403);
+  const owner = process.env.OWNER_EMAIL?.trim().toLowerCase();
   let db;
   try {
     const body = await req.text();
@@ -63,9 +59,22 @@ export async function POST(req) {
     await db.query("BEGIN");
     await db.query("SET LOCAL statement_timeout='5s'");
     let result;
+    const access = await permissions(db, userId, email, owner);
+    const reviewer = access.reviewer;
     switch (action) {
       case "dashboard":
-        result = await dashboard(db, userId, reviewer);
+        result = {
+          ...(await dashboard(db, userId, reviewer)),
+          ...access,
+          email,
+        };
+        break;
+      case "latest":
+        result = await latest(db);
+        break;
+      case "staff":
+      case "assign":
+        result = await manage(db, { id: userId, email }, owner, action, data);
         break;
       case "submit":
         result = await submit(db, userId, data);
@@ -95,6 +104,7 @@ export async function POST(req) {
         { error: e.issues[0].path.join(" ") + " " + e.issues[0].message },
         400,
       );
+    if (e instanceof AccessDenied) return reply({ error: e.message }, 403);
     if (e instanceof Invalid) return reply({ error: e.message }, 400);
     return reply({ error: "Unable to process this request." }, 500);
   } finally {
