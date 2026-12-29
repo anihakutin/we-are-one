@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "fluid": true,
+  "functions": { "app/api/tree/route.js": { "maxDuration": 30 } }
+}

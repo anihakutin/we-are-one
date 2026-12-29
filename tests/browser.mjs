@@ -1,0 +1,61 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+  args: ["--no-sandbox"],
+});
+const base = process.env.TEST_URL || "http://localhost:3000";
+try {
+  for (const width of [1360, 390]) {
+    const p = await browser.newPage({ viewport: { width, height: 840 } });
+    p.setDefaultTimeout(10000);
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    await p.goto(base, { waitUntil: "networkidle" });
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+    const button = (name) =>
+      p.getByRole("button", { name, exact: true }).first();
+    const click = (name) => button(name).click();
+    await click("Explore demo");
+    await click("Review the records");
+    const boxes = p.getByRole("checkbox");
+    await boxes.nth(0).check();
+    await boxes.nth(1).check();
+    assert.ok(await button("Approve demo link").isDisabled());
+    await boxes.nth(1).uncheck();
+    await boxes.nth(2).check();
+    await click("Approve demo link");
+    await p.getByText("Two branches connected").waitFor();
+    await click("Restart demo");
+    await click("Review the records");
+    await click("Hold for evidence");
+    await p.getByText("Link left open").waitFor();
+    await click("Close");
+    await p.locator(".p2").click();
+    await p.getByText("Son of Isaac and Chana").waitFor();
+    await p.keyboard.press("Escape");
+    await click("Add your tree");
+    await click("Load Levin sample");
+    await p.getByText(/4 people · 3 unverified/).waitFor();
+    await click("Load Rosen sample");
+    await p.getByText(/2 people · 1 unverified/).waitFor();
+    await p.locator("input[type=file]").setInputFiles("public/levin.ged");
+    await p.getByText(/4 people · 3 unverified/).waitFor();
+    assert.equal(
+      (
+        await p.request.post(base + "/api/tree", {
+          data: { action: "dashboard" },
+        })
+      ).status(),
+      403,
+    );
+    assert.deepEqual(errors, []);
+    console.log("Passed public workflow at " + width + "px");
+    await p.close();
+  }
+} finally {
+  await browser.close();
+}
