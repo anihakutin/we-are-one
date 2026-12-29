@@ -10,4 +10,6 @@ export default function proxy(req, event) {
     return handler(req, event);
   return NextResponse.next();
 }
-export const config = { matcher: ["/", "/api/tree"] };
+export const config = {
+  matcher: ["/", "/api/tree", "/sign-in/:path*", "/sign-up/:path*"],
+};

@@ -1,4 +1,5 @@
 "use client";
+import Chart from "./chart";
 import { useState, useEffect } from "react";
 import { SignInButton, SignUpButton, useAuth, UserButton } from "@clerk/nextjs";
 
@@ -357,12 +358,11 @@ const views = {
   admin: "Admin",
   login: "My links",
 };
-function Dashboard({ demo, initial }) {
+function Dashboard({ demo, initial, person }) {
   const { isSignedIn, isLoaded, userId } = useAuth();
   const [dash, set] = useState(),
     [error, fail] = useState(""),
-    [path, trace] = useState([]),
-    [edges, list] = useState([]),
+    [chart, showChart] = useState(person),
     [mode, go] = useState(views[initial]);
   async function run(fn) {
     fail("");
@@ -398,10 +398,16 @@ function Dashboard({ demo, initial }) {
           approved connections or submit your own. Already registered? Sign in.
         </p>
         <div className="actions">
-          <SignInButton mode="redirect" forceRedirectUrl={"/#" + initial}>
+          <SignInButton
+            mode="redirect"
+            forceRedirectUrl={"/#" + initial + (person ? "/" + person : "")}
+          >
             <button className="primary">Sign in</button>
           </SignInButton>
-          <SignUpButton mode="redirect" forceRedirectUrl={"/#" + initial}>
+          <SignUpButton
+            mode="redirect"
+            forceRedirectUrl={"/#" + initial + (person ? "/" + person : "")}
+          >
             <button className="outline">Create account</button>
           </SignUpButton>
         </div>
@@ -410,15 +416,6 @@ function Dashboard({ demo, initial }) {
         </button>
       </>
     );
-  function ascend(steps) {
-    run(async () => {
-      const result = steps.length
-        ? await call("ancestors", steps.at(-1).id)
-        : [];
-      trace(steps);
-      list(result);
-    });
-  }
   return (
     <>
       <UserButton />
@@ -476,44 +473,26 @@ function Dashboard({ demo, initial }) {
               }
             />
           )}
-          {mode === "Shared tree" &&
-            (!path.length ? (
-              <>
-                <p>
-                  Search for a documented relative or open an approved
-                  connection to trace their ancestors.
-                </p>
-                <Finder run={run} onPick={(p) => ascend([p])} />
-                <Latest run={run} onPick={(p) => ascend([p])} />
-              </>
-            ) : (
-              <>
-                <p>{path.map((p) => p.name).join(" ← ")}</p>
-                <button
-                  className="plain"
-                  onClick={() => ascend(path.slice(0, -1))}
-                >
-                  Back
-                </button>
-                {!edges.length && <p>Chain stops here. No approved parents.</p>}
-                {edges.map((e, i) => (
-                  <details key={i}>
-                    <summary>
-                      {e.name} · {e.kind}
-                    </summary>
-                    <p>
-                      Born {e.born} · {e.place} · Approved by two reviewers
-                    </p>
-                    <button
-                      className="row"
-                      onClick={() => ascend([...path, e])}
-                    >
-                      Trace this branch <ArrowRight />
-                    </button>
-                  </details>
-                ))}
-              </>
-            ))}
+          {mode === "Shared tree" && (
+            <>
+              <p>
+                Search for a relative or select an approved connection to open
+                the interactive family tree.
+              </p>
+              <Finder run={run} onPick={(p) => showChart(p.id)} />
+              <Latest run={run} onPick={(p) => showChart(p.id)} />
+              {chart && (
+                <Chart
+                  load={call}
+                  start={chart}
+                  close={() => {
+                    showChart(null);
+                    window.history.replaceState(null, "", "/#tree");
+                  }}
+                />
+              )}
+            </>
+          )}
           {mode === "Review" &&
             dash.reviewer &&
             (!dash.queue.length ? (

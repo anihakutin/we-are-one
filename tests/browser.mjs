@@ -21,6 +21,37 @@ try {
       p.getByRole("button", { name, exact: true }).first();
     const click = (name) => button(name).click();
     await click("Explore demo");
+    await click("Navigate the family tree");
+    await p.locator(".pedigree").waitFor();
+    assert.equal(
+      await p
+        .locator(".chartFrame")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      true,
+    );
+    await click("View Samuel Levin");
+    await click("Center on Samuel");
+    await click("Share");
+    await p.getByText("Link copied", { exact: true }).waitFor();
+    assert.equal(
+      await p.evaluate(() => navigator.clipboard.readText()),
+      "https://jewishfamilytree.org/#demo-tree/1",
+    );
+    await click("Back");
+    await click("Tree");
+    await p.getByLabel("Generations").selectOption("6");
+    await click("Zoom in");
+    await click("Reset view");
+    await click("Fan");
+    await p.getByRole("searchbox").fill("Sarah");
+    await p.locator(".hits button").first().click();
+    await click("Center on Sarah");
+    await p
+      .locator(".chartProfile h2")
+      .filter({ hasText: "Sarah Levin" })
+      .waitFor();
+    await click("Close");
+    await click("Explore demo");
     await click("Review the records");
     const boxes = p.getByRole("checkbox");
     await boxes.nth(0).check();

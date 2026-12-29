@@ -8,7 +8,11 @@ export default function Page() {
     process.env.ENABLE_PILOT === "true",
   );
   return active ? (
-    <ClerkProvider>
+    <ClerkProvider
+      signInUrl="/sign-in"
+      signUpUrl="/sign-up"
+      afterSignOutUrl="/"
+    >
       <Home active />
     </ClerkProvider>
   ) : (

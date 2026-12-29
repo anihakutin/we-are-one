@@ -1,3 +1,4 @@
+import { neighborhood } from "../../../lib/branches.mjs";
 import {
   permissions,
   verifiedEmail,
@@ -81,6 +82,9 @@ export async function POST(req) {
         break;
       case "review":
         result = await review(db, userId, reviewer, data);
+        break;
+      case "neighborhood":
+        result = await neighborhood(db, data);
         break;
       case "ancestors":
         result = await ancestors(db, data);

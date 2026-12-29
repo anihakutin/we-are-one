@@ -10,7 +10,7 @@ Preserve original names, scripts, places, dates and uncertainties. Keep family s
 
 For each parent-child link, identify the relationship type, compare at least two independent documentary sources, cite the exact records and passages actually inspected, identify conflicting evidence and explain what remains uncertain. Copies of a record count once. If you can't access archives, say so and suggest what to search. Never invent records or citations. Keep unsupported links open and stop the documented chain at gaps.
 
-After each step, show a small updated tree, an evidence summary and the next most useful question. When ready, prepare a draft for human review. Do not claim that We Are One has received or approved anything.`;
+After each step, show a small updated tree, an evidence summary and the next most useful question. When ready, prepare a draft for human review and direct me to https://jewishfamilytree.org/#submit. Do not claim that We Are One has received or approved anything.`;
 
 export default function AgentButton({ header = false }) {
   const [copied, set] = useState(false);

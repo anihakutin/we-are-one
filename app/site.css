@@ -881,3 +881,243 @@ dialog legend {
     display: none;
   }
 }
+dialog.explorer {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #f8f8f3;
+  border-radius: 0;
+  overflow: hidden;
+}
+.explorer[open],
+.familyCanvas {
+  display: flex;
+  flex-direction: column;
+}
+.chartBar,
+.chartControls,
+.chartTools,
+.chartBar button,
+.chartControls button,
+.chartTools button,
+.chartTools label,
+.kin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chartBar {
+  padding: 14px 3%;
+  background: #fffef9;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.chartBar strong {
+  font: 500 22px var(--serif);
+}
+.explorer button,
+.chartTools label,
+.chartControls select {
+  font-size: 14px;
+  min-height: 42px;
+}
+.chartMsg {
+  background: var(--green);
+  color: white;
+  overflow-wrap: anywhere;
+}
+.chartBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 26vw, 390px);
+}
+.chartProfile {
+  border-left: 1px solid var(--line);
+  padding: 28px;
+  background: #fffef9;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.chartProfile .tag {
+  margin-top: 12px;
+}
+.chartProfile h2 {
+  margin: 12px 0 0;
+}
+.chartProfile h3 {
+  font-size: 19px;
+  margin-top: 30px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.kin {
+  width: 100%;
+  text-align: left;
+  padding: 14px 0;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.kin small {
+  display: block;
+  font-weight: 400;
+  margin-top: 4px;
+  color: #536251;
+}
+.chartHint {
+  font-size: 13px;
+}
+.familyCanvas {
+  min-height: 0;
+  min-width: 0;
+  padding: 18px;
+}
+.chartFrame {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  overscroll-behavior: contain;
+  cursor: grab;
+  scrollbar-width: thin;
+}
+.chartFrame:active {
+  cursor: grabbing;
+}
+.drawing {
+  display: grid;
+  place-items: center;
+  min-height: 320px;
+  user-select: none;
+}
+.pedigree {
+  width: 100%;
+  height: 100%;
+  font-family: var(--serif);
+  min-height: 300px;
+  overflow: visible;
+}
+.pedigree [role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+.pedigree [role="button"]:is(:focus-visible, :hover) :is(path, rect, circle) {
+  stroke: #234c3e;
+  stroke-width: 3;
+}
+.chartControls,
+.chartTools {
+  justify-content: center;
+  background: #fffef9;
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  padding: 2px 12px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  box-shadow: 0 4px 20px #27392409;
+}
+.chartTools {
+  position: relative;
+  justify-content: space-between;
+}
+.chartTools button {
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+.chartTools input,
+.chartControls select {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.chartControls select {
+  width: auto;
+}
+.chartControls button {
+  padding: 0 7px;
+}
+.hits {
+  position: absolute;
+  top: 105%;
+  left: 0;
+  width: 100%;
+  background: #fffef9;
+  box-shadow: 0 8px 24px #2234;
+  border-radius: 14px;
+  padding: 12px;
+  max-height: 35vh;
+  overflow: auto;
+  z-index: 2;
+}
+.hits button {
+  width: 100%;
+  border: none;
+}
+.explorer button:not(.primary):hover {
+  color: #926637;
+}
+@media (max-width: 830px) {
+  .chartBody {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 60% 40%;
+  }
+  .familyCanvas {
+    padding: 8px;
+  }
+  .chartProfile {
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+  }
+  .chartProfile h2 {
+    font-size: 24px;
+    margin: 4px 0;
+  }
+  .chartProfile p,
+  .chartProfile h3 {
+    margin: 6px 0;
+  }
+  .chartBar {
+    padding: 4px 10px;
+  }
+  .chartBar strong {
+    font-size: 16px;
+  }
+  .chartControls {
+    gap: 4px;
+    padding: 0 9px;
+  }
+  .chartControls button {
+    padding: 0 3px;
+  }
+  .chartTools input {
+    font-size: 16px;
+  }
+  .chartBar button,
+  .chartControls select,
+  .chartControls button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .explorer svg:not(.pedigree) {
+    width: 16px;
+  }
+}
+.kin.sibling {
+  background: #fbeed2;
+  border-radius: 8px;
+  padding-inline: 10px;
+}
+.chartFrame .drawing {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  margin: auto;
+}
+@media (max-width: 540px) {
+  .pedigree text {
+    font-weight: 500;
+  }
+}

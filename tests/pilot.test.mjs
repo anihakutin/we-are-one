@@ -138,6 +138,11 @@ test("transactional review, separation of duties and chain through shared identi
   await vote(q.id, "b");
   const [l] = await ancestors(db, r.id);
   assert.equal(l.name, "Leah Rosen");
+  const graph = await neighborhood(db, m.id);
+  assert.equal(graph.length, 3);
+  assert.equal(graph.find((p) => p.id === r.id).parents[0].id, l.id);
+  assert.ok(!JSON.stringify(graph).includes("excerpt"));
+  assert.equal((await neighborhood(db, l.id)).length, 2);
   assert.deepEqual(await ancestors(db, l.id), []);
 });
 
@@ -194,4 +199,18 @@ test("only administrators can grant, change or revoke roles and the owner is pro
   await grant(owner, admin, "reviewer");
   assert.equal((await access(admin)).admin, false);
   assert.equal((await db.query("SELECT * FROM staff_events")).rows.length, 4);
+});
+
+import { neighborhood } from "../lib/branches.mjs";
+import { exampleTree, layout, relatives } from "../lib/diagram.mjs";
+test("chart slots preserve missing branches and siblings stay out of ancestry", () => {
+  const nodes = layout(exampleTree, "0", 4);
+  assert.equal(nodes.length, 15);
+  assert.equal(nodes[3].person.name, "David Levin");
+  assert.equal(
+    nodes.some((n) => n.person?.id === "15"),
+    false,
+  );
+  assert.equal(relatives(exampleTree, "0").length, 5);
+  assert.equal(layout(exampleTree, "16", 3).filter((n) => !n.person).length, 3);
 });

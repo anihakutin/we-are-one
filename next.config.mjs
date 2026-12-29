@@ -2,6 +2,17 @@ export default {
   devIndicators: false,
   poweredByHeader: false,
   experimental: { cpus: 2 },
+  async redirects() {
+    if (process.env.VERCEL_ENV !== "production") return [];
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "[a-zA-Z0-9-]+\\.vercel\\.app" }],
+        destination: "https://jewishfamilytree.org/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

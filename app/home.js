@@ -16,6 +16,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import AgentButton from "./agent-button";
+import Chart from "./chart";
 import Workspace from "./workspace";
 const family = [
   [
@@ -191,7 +192,7 @@ const records = [
     "Miriam Levin, born 6 May 1910, names parents Samuel Levin, tailor, and Rebecca Rosen of Kovno. Informant Miriam. The Rosen family register also records Rivka as Rebecca.",
   ],
 ];
-function Demo({ initial }) {
+function Demo({ initial, chart }) {
   const [view, set] = useState(initial),
     [checked, tick] = useState([]),
     [decision, vote] = useState("");
@@ -223,6 +224,10 @@ function Demo({ initial }) {
       ) : view === "start" ? (
         <>
           <h2>Where two trees meet</h2>
+          <button className="row" onClick={chart}>
+            <Network />
+            Navigate the family tree <ChevronRight />
+          </button>
           <p>
             Two families submitted their trees. Can we document the missing link
             between Miriam and her mother?
@@ -356,7 +361,15 @@ export default function Home({ active = false }) {
     [menu, toggle] = useState(false);
   useEffect(() => {
     const route = () => {
-      const hash = location.hash.slice(1);
+      const [hash, person] = location.hash.slice(1).split("/");
+      if (hash === "demo-tree") {
+        show("demo-tree");
+        return;
+      }
+      if (hash === "tree" && /^[a-f0-9-]{36}$/i.test(person || "")) {
+        show("tree/" + person);
+        return;
+      }
       if (["admin", "tree", "submit", "login", "pilot"].includes(hash))
         show(hash === "pilot" ? "login" : hash);
     };
@@ -498,19 +511,39 @@ export default function Home({ active = false }) {
           <a href="#top">Back to top ↑</a>
         </div>
       </footer>
-      {modal !== null && (
-        <Modal close={() => show(null)}>
-          {typeof modal === "string" && modal !== "start" ? (
-            <Workspace
-              active={active}
-              initial={modal}
+      {modal === "demo-tree" ? (
+        <Chart
+          start={
+            /^(?:[0-9]|1[0-7])$/.test(location.hash.split("/")[1])
+              ? location.hash.split("/")[1]
+              : "0"
+          }
+          close={() => {
+            window.history.replaceState(null, "", "/");
+            show(null);
+          }}
+        />
+      ) : (
+        modal !== null && (
+          <Modal
+            close={() => {
+              window.history.replaceState(null, "", "/");
+              show(null);
+            }}
+          >
+            {typeof modal === "string" && modal !== "start" ? (
+              <Workspace
+                active={active}
+                initial={modal.split("/")[0]}
+                person={modal.split("/")[1]}
 
-              demo={() => show("start")}
-            />
-          ) : (
-            <Demo initial={modal} />
-          )}
-        </Modal>
+                demo={() => show("start")}
+              />
+            ) : (
+              <Demo initial={modal} chart={() => show("demo-tree")} />
+            )}
+          </Modal>
+        )
       )}
     </main>
   );

@@ -36,3 +36,9 @@ The agent starter copies text only. No file upload or automatic submission is in
 ## Attribution
 
 The Claude, OpenAI and Grok marks are from @lobehub/icons-static-svg 1.107.0 ([MIT](public/agents/LICENSE)). Trademarks belong to their respective owners. The copyable prompt works independently of these services.
+
+## Tree navigation
+
+[Explore the fictional fan chart](https://jewishfamilytree.org/#demo-tree/0) without an account. For approved profiles, [open the shared tree](https://jewishfamilytree.org/#tree) and pick a recent link or search by name and birth year. Choose a person to inspect their profile, then center on them to move to another branch. The profile also links to children, siblings and additional parents. Use Tree or Fan, change the generation count, zoom or drag the diagram. Share copies a profile link on the canonical domain. Shared links still require sign-in. They contain an opaque person ID, never a family name or source data.
+
+The API reads a bounded neighborhood from approved projections. The six-generation fan displays two parent positions per person and leaves missing positions blank. Immediate family queries are limited to 25 parent rows, 50 child rows and 100 sibling links. The chart does not infer spouse relationships or establish biological parentage.
