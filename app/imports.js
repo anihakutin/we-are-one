@@ -11,6 +11,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import AgentButton from "./agent-button";
+import { Catalog, ConnectionChecks } from "./source-checks";
 import Chart from "./chart";
 
 export function SubmitTree({ call }) {
@@ -108,7 +109,8 @@ export function SubmitTree({ call }) {
         <div className="note">
           <LockKeyhole />
           The full tree stays private. Only connections you authorize go to
-          reviewers.
+          reviewers. We check up to 200 distinct public source links and keep
+          the results in your private draft.
         </div>
         <label className="tick">
           <input type="checkbox" name="consent" required />I have permission to
@@ -150,8 +152,24 @@ function Draft({ tree, prepare, back }) {
   const [root, center] = useState(null),
     [q, search] = useState("");
   const [limit, expand] = useState(100);
+  const [opened, open] = useState({});
+  const [focus, focusOn] = useState("all");
+  const hasBirths = (l) =>
+    [l.parent, l.child].every(
+      (id) => tree.people[id].born && tree.people[id].place,
+    );
+
   const filtered = tree.links
     .map((l, position) => ({ ...l, position }))
+    .filter((l) =>
+      focus === "births"
+        ? hasBirths(l)
+        : focus === "passed"
+          ? l.assessment?.ready
+          : focus === "flagged"
+            ? l.conflict
+            : true,
+    )
     .filter((l) =>
       [l.parent, l.child].some((id) =>
         tree.people[id].name.toLowerCase().includes(q.trim().toLowerCase()),
@@ -171,6 +189,7 @@ function Draft({ tree, prepare, back }) {
         {tree.people.length} people · {tree.links.length} proposed connections ·{" "}
         {tree.method}
       </p>
+      {tree.catalog && <Catalog catalog={tree.catalog} />}
       {tree.skipped > 0 && (
         <p role="alert">
           {tree.skipped} inconsistent or unresolved references were skipped.
@@ -192,6 +211,25 @@ function Draft({ tree, prepare, back }) {
         Check each identity against the original records. A source note alone
         does not document a relationship.
       </p>
+      {tree.catalog && (
+        <label>
+          Filter connections
+          <select value={focus} onChange={(e) => focusOn(e.target.value)}>
+            <option value="all">All connections ({tree.links.length})</option>
+            <option value="births">
+              Both birth years and places ({tree.links.filter(hasBirths).length}
+              )
+            </option>
+            <option value="flagged">
+              Check conflicts or living status (
+              {tree.links.filter((l) => l.conflict).length})
+            </option>
+            <option value="passed">
+              Passed record checks ({tree.catalog.summary.ready})
+            </option>
+          </select>
+        </label>
+      )}
       <input
         aria-label="Search connections"
         type="search"
@@ -204,18 +242,29 @@ function Draft({ tree, prepare, back }) {
         .slice(0, limit)
         .map(
           ({ parent, child, documents, packet, reason, status, position }) => {
+            const link = tree.links[position];
             const pair = [tree.people[parent], tree.people[child]];
             return (
-              <details key={parent + "-" + child}>
+              <details
+                key={parent + "-" + child}
+                onToggle={(e) => {
+                  const active = e.currentTarget.open;
+                  open((prev) => ({ ...prev, [position]: active }));
+                }}
+              >
                 <summary>
                   {pair[0].name} → {pair[1].name} ·{" "}
                   {packet
                     ? status === "held"
                       ? "Revisions requested"
                       : status || "Submitted"
-                    : documents
-                      ? "Check records"
-                      : "Needs documentation"}
+                    : link.assessment?.ready
+                      ? "Record checks passed"
+                      : link.assessment
+                        ? "Check evidence"
+                        : documents
+                          ? "Check records"
+                          : "Needs documentation"}
                 </summary>
                 {pair.map((p) => (
                   <p key={p.id}>
@@ -226,6 +275,13 @@ function Draft({ tree, prepare, back }) {
                     {p.source || "No citation imported"}
                   </p>
                 ))}
+                {tree.catalog && opened[position] && (
+                  <ConnectionChecks
+                    catalog={tree.catalog}
+                    people={pair}
+                    link={link}
+                  />
+                )}
                 <div className="actions">
                   <button className="outline" onClick={() => center(child)}>
                     View branch
@@ -242,6 +298,8 @@ function Draft({ tree, prepare, back }) {
                         prepare({
                           people: pair,
                           documents,
+                          catalog: tree.catalog,
+                          link,
                           origin: { id: tree.id, position },
                         })
                       }
@@ -416,6 +474,13 @@ export function Imports({ call, prepare }) {
                 {new Date(j.created_at).toLocaleString()}{" "}
                 {j.status === "ready" && " · " + jobSummary(j)}
               </p>
+              {j.checks && (
+                <p>
+                  {j.checks.pending
+                    ? `Checking sources · ${j.checks.total - j.checks.pending} of ${j.checks.total}`
+                    : `${j.checks.total} sources · ${j.checks.read} with readable text · ${j.assessment?.ready || 0} links passed checks`}
+                </p>
+              )}
               {j.status === "ready" && <Progress job={j} />}
               {j.issue && <p>{j.issue}</p>}
             </div>

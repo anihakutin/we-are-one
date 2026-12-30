@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useContext } from "react";
 import { DashboardContext } from "./dashboard-session";
+import { ConnectionChecks, sourceChoices } from "./source-checks";
 import Chart from "./chart";
 import { useState, useEffect } from "react";
 import { useAuth, UserButton } from "@clerk/nextjs";
@@ -84,6 +85,35 @@ function Finder({ onPick, run }) {
 }
 function Packet({ run, save, seed }) {
   const docs = seed?.documents;
+  const available = seed?.catalog
+    ? sourceChoices(seed.catalog, seed.people, seed.link)
+    : [];
+  function populateCitation(e, i) {
+    const s = available.find((s) => s.id === e.target.value);
+    if (!s) return;
+    const fields = e.currentTarget.form.elements;
+    const keys = ["root", "citation", "excerpt"];
+    if (
+      keys.some((k) => fields[k + i].value) &&
+      !window.confirm(
+        "Replace the entries for this record with the imported citation?",
+      )
+    ) {
+      e.target.value = "";
+      return;
+    }
+    const hit = seed.link.hits?.find((h) => h.source === s.id);
+    fields["root" + i].value = hit?.root || s.root || "";
+    fields["citation" + i].value = [
+      s.name,
+      s.locator || s.url,
+      hit && "page " + hit.page,
+    ]
+      .filter(Boolean)
+      .join(" · ")
+      .slice(0, 600);
+    fields["excerpt" + i].value = hit?.excerpt || "";
+  }
   const [people, set] = useState(() =>
     roles.map((_, i) => ({
       ...(seed?.people[i].existing
@@ -124,7 +154,14 @@ function Packet({ run, save, seed }) {
     <>
       {lookup}
       {seed?.revision && <p>Requested changes · {seed.feedback}</p>}
-      {seed && !seed.revision && (
+      {seed?.catalog && (
+        <ConnectionChecks
+          catalog={seed.catalog}
+          people={seed.people}
+          link={seed.link}
+        />
+      )}
+      {seed && !seed.revision && !seed.catalog && (
         <div className="note">
           Imported source notes ·{" "}
           {seed.people
@@ -219,6 +256,28 @@ function Packet({ run, save, seed }) {
         {[0, 1].map((i) => (
           <fieldset key={i}>
             <legend>Independent record {i + 1}</legend>
+            {!!available.length && (
+              <>
+                <label>
+                  Use an imported citation
+                  <select
+                    defaultValue=""
+                    onChange={(e) => populateCitation(e, i)}
+                  >
+                    <option value="">Choose a source…</option>
+                    {available.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.id} · {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  Check the original locator and exact passage. Family notes and
+                  search leads alone cannot serve as independent records.
+                </small>
+              </>
+            )}
             <label>
               Underlying original record ID
               <input

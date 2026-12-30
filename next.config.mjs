@@ -1,4 +1,5 @@
 export default {
+  serverExternalPackages: ["unpdf"],
   devIndicators: false,
   poweredByHeader: false,
   experimental: { cpus: 2 },
