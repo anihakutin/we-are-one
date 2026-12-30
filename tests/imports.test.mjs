@@ -185,3 +185,14 @@ test("documented imports need consent, two independent records and human review"
     0,
   );
 });
+
+test("linked HTML preserves embedded trees and separates body text from scripts and navigation", () => {
+  const tree = structured(
+    '<html><head><script type="application/json">{"people":[{"id":"t","name":"Test Person"}]}</script></head><body>Other</body></html>',
+  );
+  assert.equal(tree.people[0].name, "Test Person");
+  const { prose } = structured(
+    '<title>Page title</title><nav>Home</nav><p>Test &amp; Family</p><script>throw Error("ignored")</script><p>Vilna</p><footer>Contact</footer>',
+  );
+  assert.equal(prose, "Test & Family Vilna");
+});
