@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -12,6 +14,7 @@ import AgentButton from "./agent-button";
 import Chart from "./chart";
 
 export function SubmitTree({ call }) {
+  const router = useRouter();
   const [mode, choose] = useState("agent"),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
@@ -27,8 +30,9 @@ export function SubmitTree({ call }) {
         source: form.get("source"),
         consent: form.has("consent"),
         ai: form.has("ai"),
+        autoSubmit: form.has("autoSubmit"),
       });
-      location.assign("/dashboard?import=" + job.id);
+      router.push("/dashboard?import=" + job.id);
     } catch (e) {
       wait(false);
       fail(e.message);
@@ -103,8 +107,8 @@ export function SubmitTree({ call }) {
         )}
         <div className="note">
           <LockKeyhole />
-          Only you can view your import. It stays private until you choose
-          individual connections to send for review.
+          The full tree stays private. Only connections you authorize go to
+          reviewers.
         </div>
         <label className="tick">
           <input type="checkbox" name="consent" required />I have permission to
@@ -116,9 +120,25 @@ export function SubmitTree({ call }) {
           Vercel AI Gateway to extract proposed links. Use only for authorized
           records about deceased people.
         </label>
+        <label className="tick">
+          <input type="checkbox" name="autoSubmit" />
+          <span>
+            <b>Automatically send documented links for review.</b> I confirm
+            both people on each submitted link are deceased. I authorize sharing
+            their records with reviewers and publishing names, birth years,
+            birthplaces and relationships to verified users after two
+            independent approvals.
+          </span>
+        </label>
+        <p>
+          Automatic submission requires structured evidence with two distinct
+          records naming both people, birth years and places, evidence of both
+          deaths and a research summary. Reviewers verify the originals. AI text
+          extraction creates private drafts only.
+        </p>
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
-          {busy ? "Queuing…" : "Process tree"}
+          {busy ? "Queuing…" : "Submit tree for processing"}
           <ArrowRight />
         </button>
       </form>
@@ -129,11 +149,14 @@ export function SubmitTree({ call }) {
 function Draft({ tree, prepare, back }) {
   const [root, center] = useState(null),
     [q, search] = useState("");
-  const filtered = tree.links.filter((l) =>
-    [l.parent, l.child].some((id) =>
-      tree.people[id].name.toLowerCase().includes(q.trim().toLowerCase()),
-    ),
-  );
+  const [limit, expand] = useState(100);
+  const filtered = tree.links
+    .map((l, position) => ({ ...l, position }))
+    .filter((l) =>
+      [l.parent, l.child].some((id) =>
+        tree.people[id].name.toLowerCase().includes(q.trim().toLowerCase()),
+      ),
+    );
   const first =
     tree.people.find(
       (p) => p.parents.length && !tree.links.some((l) => l.parent === p.id),
@@ -166,8 +189,8 @@ function Draft({ tree, prepare, back }) {
         />
       )}
       <p>
-        These links are unverified. Check the identities and records before
-        preparing a submission.
+        Check each identity against the original records. A source note alone
+        does not document a relationship.
       </p>
       <input
         aria-label="Search connections"
@@ -177,47 +200,72 @@ function Draft({ tree, prepare, back }) {
         onChange={(e) => search(e.target.value)}
       />
       {filtered.length === 0 && <p>No connections found.</p>}
-      {filtered.slice(0, 100).map(({ parent, child }) => {
-        const pair = [tree.people[parent], tree.people[child]];
-        return (
-          <details key={parent + "-" + child}>
-            <summary>
-              {pair[0].name} → {pair[1].name}
-            </summary>
-            {pair.map((p) => (
-              <p key={p.id}>
-                <b>{p.name}</b> ·{" "}
-                {[p.birth, p.place].filter(Boolean).join(" · ") ||
-                  "Birth details unknown"}
-                <br />
-                {p.source || "No citation imported"}
-              </p>
-            ))}
-            <div className="actions">
-              <button className="outline" onClick={() => center(child)}>
-                View branch
-              </button>
-              <button className="primary" onClick={() => prepare(pair)}>
-                Prepare for review
-              </button>
-            </div>
-          </details>
-        );
-      })}
-      {filtered.length > 100 && (
-        <p>
-          Showing 100 of {filtered.length}. Search by name to narrow the list.
-        </p>
+      {filtered
+        .slice(0, limit)
+        .map(
+          ({ parent, child, documents, packet, reason, status, position }) => {
+            const pair = [tree.people[parent], tree.people[child]];
+            return (
+              <details key={parent + "-" + child}>
+                <summary>
+                  {pair[0].name} → {pair[1].name} ·{" "}
+                  {packet
+                    ? status === "held"
+                      ? "Revisions requested"
+                      : status || "Submitted"
+                    : documents
+                      ? "Check records"
+                      : "Needs documentation"}
+                </summary>
+                {pair.map((p) => (
+                  <p key={p.id}>
+                    <b>{p.name}</b> ·{" "}
+                    {[p.birth, p.place].filter(Boolean).join(" · ") ||
+                      "Birth details unknown"}
+                    <br />
+                    {p.source || "No citation imported"}
+                  </p>
+                ))}
+                <div className="actions">
+                  <button className="outline" onClick={() => center(child)}>
+                    View branch
+                  </button>
+                  {reason && <p>{reason}</p>}
+                  {packet ? (
+                    <Link className="outline" href="/dashboard/links">
+                      Track submission
+                    </Link>
+                  ) : (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        prepare({
+                          people: pair,
+                          documents,
+                          origin: { id: tree.id, position },
+                        })
+                      }
+                    >
+                      Prepare for review
+                    </button>
+                  )}
+                </div>
+              </details>
+            );
+          },
+        )}
+      {filtered.length > limit && (
+        <button className="outline" onClick={() => expand(limit + 100)}>
+          Show more connections ({filtered.length - limit} remaining)
+        </button>
       )}
     </section>
   );
 }
 
-export function Imports({ call, prepare, stats }) {
+function useJobs(call) {
   const [jobs, set] = useState(null),
-    [tree, view] = useState(),
-    [error, fail] = useState(""),
-    [loading, wait] = useState(false);
+    [error, fail] = useState("");
   useEffect(() => {
     let timer,
       done = false;
@@ -238,11 +286,75 @@ export function Imports({ call, prepare, stats }) {
       clearTimeout(timer);
     };
   }, [call]);
+  return { jobs, error, fail };
+}
+function jobSummary(j) {
+  return (
+    j.people +
+    " people · " +
+    j.links +
+    " proposed links · " +
+    (j.submitted || 0) +
+    " submitted"
+  );
+}
+function Progress({ job }) {
+  const counts = [
+    [job.links - (job.submitted || 0), "Not submitted"],
+    [job.pending || 0, "In review"],
+    [job.held || 0, "Revisions"],
+    [job.approved || 0, "Approved"],
+  ];
+  if (job.archived) counts.push([job.archived, "Archived"]);
+  return (
+    <div className="progressCounts">
+      {counts.map(([n, title]) => (
+        <span key={title}>
+          <b>{n}</b> {title}
+        </span>
+      ))}
+    </div>
+  );
+}
+export function PersonalImports({ call }) {
+  const { jobs, error } = useJobs(call);
+  if (error) return <p role="alert">{error}</p>;
+  if (!jobs?.length) return null;
+  return (
+    <div className="note">
+      <div>
+        <b>My private imports</b>
+        {jobs.slice(0, 3).map((j) => (
+          <p key={j.id}>
+            {new Date(j.created_at).toLocaleString()} ·{" "}
+            {j.status === "ready" ? jobSummary(j) : j.status}
+          </p>
+        ))}
+        <p>
+          Private drafts stay out of the review queue until you send documented
+          links.
+        </p>
+        <Link href="/dashboard" className="plain">
+          Open imports and add evidence →
+        </Link>
+      </div>
+    </div>
+  );
+}
+export function Imports({ call, prepare }) {
+  const [receipt] = useState(() =>
+    new URLSearchParams(
+      typeof window === "undefined" ? "" : window.location.search,
+    ).get("import"),
+  );
+  const { jobs, error, fail } = useJobs(call);
+  const [tree, view] = useState(),
+    [loading, wait] = useState(false);
   async function inspect(id) {
     wait(true);
     fail("");
     try {
-      view(await call("draft", id));
+      view({ ...(await call("draft", id)), id });
     } catch (e) {
       fail(e.message);
     } finally {
@@ -253,28 +365,39 @@ export function Imports({ call, prepare, stats }) {
     return <Draft tree={tree} prepare={prepare} back={() => view(null)} />;
   return (
     <>
-      <div className="welcome">
-        <div>
-          <div className="tag">Private workspace</div>
-          <h3>Bring your family tree together.</h3>
-          <p>
-            Start with your agent or a tree link. Check each connection before
-            sharing it.
-          </p>
-          <a className="primary" href="/dashboard/import">
-            Submit your tree <ArrowRight />
-          </a>
+      {receipt && jobs?.some((j) => j.id === receipt) ? (
+        <div role="status" className="note">
+          Tree received. Check the highlighted import below for progress and
+          next steps.
         </div>
-      </div>
+      ) : (
+        <div className="welcome">
+          <div>
+            <div className="tag">Private workspace</div>
+            <h3>Bring your family tree together.</h3>
+            <p>
+              Start with your agent or a tree link. Check each connection before
+              sharing it.
+            </p>
+            <Link className="primary" href="/dashboard/import">
+              Submit your tree <ArrowRight />
+            </Link>
+          </div>
+        </div>
+      )}
       <section className="pane">
-        <h3>My imports</h3>
+        <h3>Private imports</h3>
+        <p>
+          Open a tree to check its branches and add records. Only submitted
+          connections enter review.
+        </p>
         {error && <p role="alert">{error}</p>}
         {!jobs && !error && <p>Checking for imports…</p>}
         {jobs?.length === 0 && (
           <p>Your imports will appear here with their processing status.</p>
         )}
         {jobs?.map((j) => (
-          <div className="job" key={j.id}>
+          <div className={receipt === j.id ? "job received" : "job"} key={j.id}>
             <div className="fileIcon">
               {j.status === "running" || j.status === "queued" ? (
                 <Clock3 />
@@ -286,12 +409,14 @@ export function Imports({ call, prepare, stats }) {
             </div>
             <div>
               <b>{j.mode === "agent" ? "Agent import" : "Linked tree"}</b>{" "}
-              <span className={"badge " + j.status}>{j.status}</span>
+              <span className={"badge " + j.status}>
+                {j.status === "ready" ? "Processed" : j.status}
+              </span>
               <p>
-                {new Date(j.created_at).toLocaleDateString()}{" "}
-                {j.status === "ready" &&
-                  " · " + j.people + " people · " + j.links + " links"}
+                {new Date(j.created_at).toLocaleString()}{" "}
+                {j.status === "ready" && " · " + jobSummary(j)}
               </p>
+              {j.status === "ready" && <Progress job={j} />}
               {j.issue && <p>{j.issue}</p>}
             </div>
             {j.status === "ready" && (
@@ -307,14 +432,9 @@ export function Imports({ call, prepare, stats }) {
         ))}
       </section>
       <div className="actions">
-        <a href="/dashboard/links" className="plain">
-          My submissions ({stats.mine.length}) →
-        </a>
-        {stats.reviewer && (
-          <a href="/dashboard/review" className="plain">
-            Review queue ({stats.queue.length}) →
-          </a>
-        )}
+        <Link href="/dashboard/links" className="plain">
+          Track my submissions →
+        </Link>
       </div>
     </>
   );

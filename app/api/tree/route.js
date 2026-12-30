@@ -5,7 +5,8 @@ import {
   manage,
   AccessDenied,
 } from "../../../lib/access.mjs";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { reviewPage, overview } from "../../../lib/staff.mjs";
+import { auth, currentUser, clerkClient } from "@clerk/nextjs/server";
 import { after } from "next/server";
 import { database } from "../../../lib/database.mjs";
 import {
@@ -13,6 +14,7 @@ import {
   inbox,
   readImport,
   processOne,
+  submitDraft,
 } from "../../../lib/imports.mjs";
 import { ImportProblem } from "../../../lib/link.mjs";
 import { extractPeople } from "../../../lib/model.mjs";
@@ -20,11 +22,14 @@ import { extractPeople } from "../../../lib/model.mjs";
 import { z } from "zod";
 import {
   dashboard,
+  moderate,
+  revise,
   latest,
   submit,
   review,
   ancestors,
   candidates,
+  searchPeople,
   Invalid,
 } from "../../../lib/pilot.mjs";
 export const maxDuration = 90;
@@ -66,21 +71,24 @@ export async function POST(req) {
     switch (action) {
       case "dashboard":
         result = {
-          ...(await dashboard(db, userId, reviewer)),
-          ...access,
-          ...(access.admin
-            ? {
-                counts: (
-                  await db.query(`SELECT
-            (SELECT count(*) FROM staff) as staff,
-            (SELECT count(*) FROM packets WHERE status='pending' AND data->>'publish'='true') as pending,
-            (SELECT count(*) FROM imports WHERE status IN ('running','queued')) as processing,
-            (SELECT count(*) FROM imports WHERE status='failed' AND created_at>now()-interval '1 day') as failed`)
-                ).rows[0],
-              }
+          ...(data === "links" || !data
+            ? await dashboard(db, userId, !data && reviewer)
             : {}),
+          ...access,
           email,
         };
+        break;
+      case "overview":
+        result = await overview(db, userId, access);
+        break;
+      case "reviewPage":
+        result = await reviewPage(db, userId, access, data);
+        break;
+      case "search":
+        result = await searchPeople(db, data);
+        break;
+      case "submitDraft":
+        result = await submitDraft(db, userId, data);
         break;
       case "enqueue":
         result = await enqueue(db, userId, data);
@@ -100,6 +108,12 @@ export async function POST(req) {
         break;
       case "submit":
         result = await submit(db, userId, data);
+        break;
+      case "moderate":
+        result = await moderate(db, userId, reviewer, data);
+        break;
+      case "revise":
+        result = await revise(db, userId, data);
         break;
       case "review":
         result = await review(db, userId, reviewer, data);
@@ -121,6 +135,13 @@ export async function POST(req) {
         throw new Invalid("Unknown action");
     }
     await db.query("COMMIT");
+    if (action === "overview") {
+      db.release();
+      db = null;
+      result.counts.users = await clerkClient()
+        .then((c) => c.users.getCount())
+        .catch(() => null);
+    }
     if (action === "enqueue")
       after(async () => {
         await processOne(pool, extractPeople, undefined, result.id);

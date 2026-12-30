@@ -92,3 +92,96 @@ test("queue enforces ownership, consent, recovery and isolation from publication
   );
   assert.equal((await db.query("SELECT id FROM packets")).rows.length, 0);
 });
+
+test("documented imports need consent, two independent records and human review", async (t) => {
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(await readFile("scripts/schema.sql", "utf8"));
+  const link = {
+    parent: "a",
+    child: "b",
+    kind: "recorded parent",
+    sources: [
+      {
+        root: "BR-123",
+        citation: "Test birth register entry 123",
+        excerpt: "Test Child was born to Test Parent.",
+      },
+      {
+        root: "MR-234",
+        citation: "Test marriage register entry 234",
+        excerpt: "Test Parent witnessed the marriage of daughter Test Child.",
+      },
+    ],
+    deathEvidence: {
+      parent: "Test Parent burial register entry 32 in Test Town",
+      child: "Test Child death certificate 123 from Test Town",
+    },
+    research: "Both entries identify the same family in the same town.",
+    verified: true,
+  };
+  async function run(autoSubmit, edge, ai = false) {
+    const id = crypto.randomUUID();
+    const raw = {
+      people: [
+        { id: "a", name: "Test Parent", born: 1820, place: "Test Town" },
+        {
+          id: "b",
+          name: "Test Child",
+          born: 1841,
+          place: "Test Town",
+          parents: ["a"],
+        },
+      ],
+      links: [edge],
+    };
+    await enqueue(db, "me", {
+      id,
+      consent: true,
+      autoSubmit,
+      ai,
+      mode: "agent",
+      source: ai
+        ? "A long description of a family in Test Town"
+        : JSON.stringify(raw),
+    });
+    await processOne(db, async () => raw, undefined, id);
+    return readImport(db, "me", id);
+  }
+  assert.equal((await run(false, link)).submitted, 0);
+  assert.equal((await run(true, link, true)).submitted, 0);
+  assert.equal(
+    (await run(true, { ...link, deathEvidence: null })).submitted,
+    0,
+  );
+  assert.equal(
+    (
+      await run(true, {
+        ...link,
+        sources: [link.sources[0], { ...link.sources[1], root: "br 123" }],
+      })
+    ).submitted,
+    0,
+  );
+  assert.equal(
+    (
+      await run(true, {
+        ...link,
+        sources: [
+          link.sources[0],
+          { ...link.sources[1], excerpt: "A passage mentioning someone else." },
+        ],
+      })
+    ).submitted,
+    0,
+  );
+  const ready = await run(true, link);
+  assert.equal(ready.submitted, 1);
+  assert.equal((await run(true, link)).submitted, 0);
+  const { rows } = await db.query("SELECT id,status FROM packets");
+  assert.deepEqual(rows, [{ id: ready.links[0].packet, status: "pending" }]);
+  assert.equal(
+    (await db.query("SELECT id FROM published_people")).rows.length,
+    0,
+  );
+});

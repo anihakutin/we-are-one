@@ -1,3 +1,4 @@
+import DashboardSession from "./dashboard-session";
 import { ClerkProvider } from "@clerk/nextjs";
 import { enabled } from "../lib/enabled.mjs";
 import "@fontsource-variable/dm-sans";
@@ -27,11 +28,11 @@ export default function Layout({ children }) {
           <ClerkProvider
             signInUrl="/sign-in"
             signUpUrl="/sign-up"
-            signInFallbackRedirectUrl="/dashboard"
-            signUpFallbackRedirectUrl="/dashboard"
+            signInFallbackRedirectUrl="/dashboard/tree"
+            signUpFallbackRedirectUrl="/dashboard/tree"
             afterSignOutUrl="/"
           >
-            {children}
+            <DashboardSession>{children}</DashboardSession>
           </ClerkProvider>
         ) : (
           children

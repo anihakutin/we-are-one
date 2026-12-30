@@ -76,3 +76,34 @@ CREATE TABLE IF NOT EXISTS imports (
 );
 CREATE INDEX IF NOT EXISTS import_inbox ON imports(owner_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS import_jobs ON imports(created_at) WHERE status IN ('queued','running');
+
+ALTER TABLE imports ADD COLUMN IF NOT EXISTS auto_submit boolean NOT NULL DEFAULT false;
+-- Expand the original status constraint once, including on existing databases.
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='packets'::regclass AND conname='packet_workflow') THEN
+  ALTER TABLE packets DROP CONSTRAINT IF EXISTS packets_status_check,
+    ADD CONSTRAINT packet_workflow CHECK(status IN ('pending','approved','held','archived','revised','deleted'));
+ END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS archived_packets ON packets(created_at DESC) WHERE status='archived';
+CREATE TABLE IF NOT EXISTS moderation_events (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ packet uuid NOT NULL REFERENCES packets,
+ actor text NOT NULL,
+ action text NOT NULL CHECK(action IN ('archive','restore','delete','revise')),
+ replacement uuid REFERENCES packets,
+ created_at timestamptz DEFAULT now() NOT NULL
+);
+
+-- Track each private draft connection separately from its current submission.
+CREATE TABLE IF NOT EXISTS import_submissions (
+ import_id uuid REFERENCES imports NOT NULL,
+ position int NOT NULL CHECK(position>=0),
+ packet uuid REFERENCES packets NOT NULL,
+ PRIMARY KEY(import_id, position)
+);
+CREATE INDEX IF NOT EXISTS imported_packet ON import_submissions(packet);
+CREATE INDEX IF NOT EXISTS public_person_search ON people USING gin
+ (to_tsvector('simple',name || ' ' || place));
+CREATE INDEX IF NOT EXISTS review_by_status ON packets(status,created_at DESC,id);

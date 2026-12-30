@@ -15,7 +15,7 @@ export default function Auth() {
     <main
       style={{ display: "grid", minHeight: "100dvh", placeItems: "center" }}
     >
-      <SignIn routing="path" path="/sign-in" fallbackRedirectUrl="/dashboard" />
+      <SignIn routing="path" path="/sign-in" fallbackRedirectUrl="/dashboard/tree" />
     </main>
   );
 }

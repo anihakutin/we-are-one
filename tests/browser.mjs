@@ -20,6 +20,14 @@ try {
     const button = (name) =>
       p.getByRole("button", { name, exact: true }).first();
     const click = (name) => button(name).click();
+    for (const label of ["Submit your tree", "View public tree"]) {
+      const button = p
+        .locator(".mainChoices")
+        .getByRole("button", { name: label });
+      await button.waitFor();
+      const rect = await button.boundingBox();
+      assert.ok(rect.y + rect.height < 840 && rect.width >= 140);
+    }
     await click("Explore demo");
     await click("Navigate the family tree");
     await p.locator(".pedigree").waitFor();

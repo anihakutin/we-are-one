@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState, useEffect } from "react";
 import {
   ArrowRight,
@@ -8,7 +10,7 @@ import {
   ShieldCheck,
   FileSearch,
   BookOpen,
-  Copy,
+  GitFork,
   Network,
   MessagesSquare,
   ChevronRight,
@@ -17,7 +19,7 @@ import {
 } from "lucide-react";
 import AgentButton from "./agent-button";
 import Chart from "./chart";
-import { useAuth } from "@clerk/nextjs";
+import { useAuth, UserButton } from "@clerk/nextjs";
 const family = [
   [
     "Isaac Levin",
@@ -58,8 +60,8 @@ const family = [
 const steps = [
   [
     MessagesSquare,
-    "Begin with your agent",
-    "Copy the starter prompt into any AI chat and begin with a relative you remember.",
+    "Submit your tree",
+    "Share a tree link or use your AI agent to start with one branch.",
   ],
   [
     FileSearch,
@@ -97,7 +99,7 @@ const faq = [
 ];
 export function Logo() {
   return (
-    <a className="brand" href="/">
+    <Link className="brand" href="/">
       <svg viewBox="0 0 60 60" width="47" height="47" aria-hidden="true">
         <g fill="currentColor">
           <path d="M29 10Q32 36 12 22Q27 36 27 41Q27 49 14 53Q30 49 46 53Q33 48 33 41Q33 35 48 23Q30 36 32 10L30 32Z" />
@@ -110,7 +112,7 @@ export function Logo() {
         </g>
       </svg>
       We Are One
-    </a>
+    </Link>
   );
 }
 function Face({ id }) {
@@ -127,6 +129,7 @@ function Tree({ open }) {
   return (
     <div className="tree">
       <div className="olive" />
+      <span className="fictionLabel">Fictional family</span>
       <svg viewBox="0 0 700 560" preserveAspectRatio="none" aria-hidden="true">
         {[8, 3].map((w, i) => (
           <path
@@ -371,6 +374,7 @@ const routes = {
   pilot: "/dashboard",
 };
 function Landing({ signed = false, loading = false }) {
+  const router = useRouter();
   const account = loading ? "Account" : signed ? "Dashboard" : "Sign in";
   const [modal, show] = useState(null),
     [menu, toggle] = useState(false);
@@ -382,11 +386,11 @@ function Landing({ signed = false, loading = false }) {
         return;
       }
       if (hash === "tree" && /^[a-f0-9-]{36}$/i.test(person || "")) {
-        location.replace("/dashboard/tree/" + person);
+        router.replace("/dashboard/tree/" + person);
         return;
       }
       if (["admin", "tree", "submit", "login", "pilot"].includes(hash))
-        location.replace(hash === "login" ? "/dashboard" : routes[hash]);
+        router.replace(hash === "login" ? "/dashboard" : routes[hash]);
     };
     route();
     window.addEventListener("hashchange", route);
@@ -394,8 +398,12 @@ function Landing({ signed = false, loading = false }) {
   }, []);
   function open(x) {
     toggle(false);
+    if ((x === "tree" || x === "submit") && !signed && !loading) {
+      router.push("/sign-up?redirect_url=" + encodeURIComponent(routes[x]));
+      return;
+    }
     if (Object.hasOwn(routes, x)) {
-      location.assign(
+      router.push(
         x === "login" && (signed || loading) ? "/dashboard" : routes[x],
       );
       return;
@@ -411,7 +419,7 @@ function Landing({ signed = false, loading = false }) {
             <a href="#how">How it works</a>
             <a href="#standards">Our standards</a>
             <button className="plain" onClick={() => open("tree")}>
-              Shared tree
+              Public tree
             </button>
             <button className="mobile" onClick={() => open("login")}>
               {account}
@@ -421,7 +429,7 @@ function Landing({ signed = false, loading = false }) {
             <button className="plain signin" onClick={() => open("login")}>
               {account}
             </button>
-            <AgentButton header />
+            {signed ? <UserButton /> : <AgentButton header />}
             <button
               className="mobile"
               aria-label="Menu"
@@ -453,17 +461,27 @@ function Landing({ signed = false, loading = false }) {
               <em>One family tree.</em>
             </h1>
             <p>
-              Help build a shared Jewish family tree, one documented connection
-              at a time.
+              Explore your Jewish ancestry and add your family’s branch. Each
+              documented connection can help another family find its roots.
             </p>
-            <div className="actions">
-              <AgentButton />
-              <button className="outline" onClick={() => open("start")}>
-                <Play /> Explore demo
+            <div className="actions mainChoices">
+              <button className="primary" onClick={() => open("submit")}>
+                <GitFork className="fork" /> Submit your tree
+              </button>
+              <button className="outline" onClick={() => open("tree")}>
+                <Network /> View public tree
               </button>
             </div>
             <div className="privacy">
-              <Copy /> Copy a prompt to paste into any AI chat.
+              {signed
+                ? "Your tree stays private until you choose connections for review."
+                : "Create an account to explore or submit. You choose what to share."}
+            </div>
+            <div className="actions secondaryChoices">
+              <AgentButton />
+              <button className="plain" onClick={() => open("start")}>
+                <Play /> Explore demo
+              </button>
             </div>
           </div>
           <Tree open={open} />
@@ -490,7 +508,7 @@ function Landing({ signed = false, loading = false }) {
       </section>
       <div className="actions join">
         <button className="outline" onClick={() => open("tree")}>
-          Explore the shared tree <ArrowRight />
+          View public tree <ArrowRight />
         </button>
         <button className="primary" onClick={() => open("submit")}>
           <Plus /> Submit your tree

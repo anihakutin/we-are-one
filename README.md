@@ -20,13 +20,17 @@ An interactive public demo of documented Jewish ancestry and a shared historical
 
 ## Dashboard
 
-* **/dashboard** — Signed-in users see their private imports and processing status. Clerk controls session persistence and expiry across routes. Login and registration return to the dashboard or the requested protected page.
-* **/dashboard/import** — Paste an authorized agent JSON export, GEDCOM text, or a public HTTPS link. Imports stay private. Open the draft to inspect connections, then select a link to prepare a separate review submission.
+* **/dashboard** — Signed-in users see their private imports and processing status. Clerk controls session persistence and expiry across routes. Login and registration return to the requested page, with the public tree as the default.
+* **/dashboard/import** — Paste an authorized agent JSON export, GEDCOM text, or a public HTTPS link. Imports stay private. Open the draft to inspect connections and send documented links for review. Opting into automatic submission authorizes the worker to send eligible links to reviewers. It never publishes people directly.
 
 * **/admin** — The owner and administrators assign a reviewer or administrator by email. The role binds to that person’s verified primary email and Clerk ID on first use. Assignments do not send email. Administrators can review and manage staff. No administrator can edit the owner or their own role. Changes are audited and checked on each API request. Removing staff access leaves ordinary access in place.
-* **/dashboard/submit** — Any verified member can submit one documented link at a time for deceased people. Check for existing identities, provide death citations and two independent records, and consent to publication. Each account can submit up to 50 links per rolling day. **My links** shows the latest 25 submissions.
-* **Review** — Two distinct reviewers other than the submitter must check identities, records, death evidence, conflicts and publication rights. A hold closes the packet. Corrections require a new submission.
-* **/dashboard/tree** — Anyone with a verified primary email can browse recent approved links and search by name and birth year. Only names, birth years, birthplaces and relationship types are shared. Raw evidence, reviewer reasoning, contributor emails, unapproved submissions and legacy fictional packets stay out of the public views. The separate fictional demo is available without sign-in.
+* **/dashboard/submit** — Any verified member can submit one documented link at a time for deceased people. Check for existing identities, provide death citations and two independent records, and consent to publication. Each account can submit up to 50 links per rolling day. **My submissions** shows the latest 50 submissions.
+* **Review** — Two distinct reviewers other than the submitter must check identities, records, death evidence, conflicts and publication rights. Reviewers may request revisions, archive and restore, or delete pending submissions. Revision creates a new packet requiring two fresh approvals. Deletion removes evidence and votes, retains a minimal audit record and leaves private imports intact.
+* **/dashboard/tree** — Anyone with a verified primary email can browse recent approved links and search by name, surname or place with an optional birth year. Only names, birth years, birthplaces and relationship types are shared. Raw evidence, reviewer reasoning, contributor emails, unapproved submissions and legacy fictional packets stay out of the public views. The separate fictional demo is available without sign-in.
+
+## Automatic submission
+
+Run the idempotent `scripts/schema.sql` before deployment. The structured export accepts a `links` array with local `parent` and `child` IDs, relationship `kind`, two `sources` (each with `root`, `citation` and `excerpt`), `deathEvidence` with parent and child citations, and a `research` summary. Automatic submission requires the contributor’s explicit authorization, both birth years and places, chronological consistency and two distinct excerpts naming both people. Variant spellings and indirect evidence remain available for manual preparation. A flag in an import cannot grant consent. Processing checks completeness and duplication. Reviewers verify the original documents, the independence of the sources and the actual identities.
 
 ## Background processing
 
@@ -40,7 +44,7 @@ Use Node 24 and run `npm ci`, then `npm run dev`. Run `npm test` for parser, val
 
 ## Boundaries
 
-The agent starter copies text only. No file upload or automatic submission is involved. Human reviewers must actually check documents and rights. Software cannot establish historical truth or reliably detect sensitive details in free text. Before promoting broad adoption, verify live authentication and email delivery, complete privacy and retention review, implement withdrawal and correction workflows, and run abuse, load and backup recovery tests. See the [architecture proposal](docs/global-tree-proposal.md).
+The agent starter copies text only. The prompt itself never uploads a file or submits data. Human reviewers must actually check documents and rights. Software cannot establish historical truth or reliably detect sensitive details in free text. Before promoting broad adoption, verify live authentication and email delivery, complete privacy and retention review, implement withdrawal and correction workflows, and run abuse, load and backup recovery tests. See the [architecture proposal](docs/global-tree-proposal.md).
 
 ## Attribution
 
@@ -48,6 +52,6 @@ The Claude, OpenAI and Grok marks are from @lobehub/icons-static-svg 1.107.0 ([M
 
 ## Tree navigation
 
-[Explore the fictional fan chart](https://jewishfamilytree.org/#demo-tree/0) without an account. For approved profiles, [open the shared tree](https://jewishfamilytree.org/dashboard/tree) and pick a recent link or search by name and birth year. Choose a person to inspect their profile, then center on them to move to another branch. The profile also links to children, siblings and additional parents. Use Tree or Fan, change the generation count, zoom or drag the diagram. Share copies a profile link on the canonical domain. Shared links still require sign-in. They contain an opaque person ID, never a family name or source data.
+[Explore the fictional fan chart](https://jewishfamilytree.org/#demo-tree/0) without an account. For approved profiles, [open the shared tree](https://jewishfamilytree.org/dashboard/tree) and pick a recent link or search by name, surname or place with an optional birth year. Choose a person to inspect their profile, then center on them to move to another branch. The profile also links to children, siblings and additional parents. Use Tree or Fan, change the generation count, zoom or drag the diagram. Share copies a profile link on the canonical domain. Shared links still require sign-in. They contain an opaque person ID, never a family name or source data.
 
 The API reads a bounded neighborhood from approved projections. The six-generation fan displays two parent positions per person and leaves missing positions blank. Immediate family queries are limited to 25 parent rows, 50 child rows and 100 sibling links. The chart does not infer spouse relationships or establish biological parentage.

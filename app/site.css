@@ -1438,3 +1438,258 @@ dialog.explorer {
     grid-template-columns: 1fr 1fr;
   }
 }
+.side nav {
+  display: grid;
+  gap: 5px;
+}
+.side .tag {
+  padding: 10px 14px;
+  font-size: 11px;
+}
+.side .staffNav {
+  margin-top: 12px;
+  border-top: 1px solid #c8cebf;
+  padding-top: 12px;
+}
+.staffNav a {
+  color: #623f24;
+  background: #f3e9db;
+}
+.staffNav a[aria-current] {
+  background: #704628;
+}
+.sessionPlaceholder {
+  width: min(100%, 450px);
+  height: 76px;
+  border-radius: 12px;
+  background: #eeefe6;
+}
+@media (max-width: 860px) {
+  .side nav {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .side .tag {
+    width: 100%;
+    padding: 4px;
+  }
+  .side .staffNav {
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+}
+.moderation {
+  border-top: 1px solid #d9ddd2;
+  margin-top: 22px;
+  padding-top: 16px;
+}
+.workspace .danger {
+  color: #9a3227;
+}
+.workspace .actions {
+  flex-wrap: wrap;
+}
+.intro .mainChoices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  max-width: 440px;
+}
+.mainChoices button {
+  white-space: nowrap;
+  padding: 0 10px;
+}
+.mainChoices .outline {
+  border: 1px solid var(--green);
+  background: #fffdf6;
+  height: 54px;
+}
+.mainChoices .outline:hover {
+  background: #e5ecdf;
+}
+.intro .privacy {
+  margin-top: 13px;
+  line-height: 1.5;
+  max-width: 460px;
+}
+.intro .actions.secondaryChoices {
+  gap: 24px;
+  flex-direction: row;
+  margin-top: 24px;
+}
+.secondaryChoices .agent,
+.secondaryChoices .plain {
+  color: var(--green);
+  background: none;
+  border: none;
+  font-size: 14px;
+  padding: 0;
+  height: 40px;
+  gap: 8px;
+}
+.secondaryChoices .agent:hover:enabled,
+.secondaryChoices .plain:hover {
+  background: none;
+  text-decoration: underline;
+}
+.secondaryChoices .agents span {
+  width: 25px;
+  height: 25px;
+}
+.secondaryChoices .plain svg {
+  width: 16px;
+}
+.fictionLabel {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #766348;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  font-size: 10px;
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .mainChoices,
+  .intro .privacy {
+    margin-inline: auto;
+  }
+}
+@media (max-width: 600px) {
+  .intro .mainChoices {
+    gap: 8px;
+  }
+  .intro .mainChoices button {
+    height: 50px;
+    font-size: 14px;
+    gap: 6px;
+    padding: 0 6px;
+  }
+  .mainChoices svg {
+    width: 16px;
+  }
+  .intro .actions.secondaryChoices {
+    margin-top: 12px;
+    gap: 16px;
+  }
+  .secondaryChoices .agent,
+  .secondaryChoices .plain {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .secondaryChoices .agents span {
+    width: 22px;
+    height: 22px;
+  }
+  .intro .privacy {
+    font-size: 13px;
+    max-width: 300px;
+  }
+  .fictionLabel {
+    bottom: -6px;
+  }
+}
+@media (max-width: 365px) {
+  .mainChoices svg {
+    display: none;
+  }
+  .intro .actions.secondaryChoices {
+    gap: 6px;
+  }
+}
+.textLink {
+  display: inline-block;
+  font-weight: 600;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.welcome .textLink {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.publicSearch {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+.workspace .publicSearch label,
+.publicSearch input {
+  margin: 0;
+}
+.publicSearch input {
+  margin-top: 8px;
+  height: 47px;
+}
+.progressCounts {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #475a51;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.progressCounts b {
+  display: block;
+  font: 24px var(--serif);
+  color: var(--green);
+}
+.received {
+  background: #f3f6ed;
+  padding: 15px;
+  border-radius: 12px;
+}
+.queueTabs {
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  font-size: 14px;
+  gap: 6px;
+}
+.queueTabs button[aria-pressed="true"] {
+  background: #e7efe7;
+  border-radius: 6px 6px 0 0;
+}
+.branchRow span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.branchRow small {
+  display: block;
+  border-left: 2px solid #c8ac76;
+  padding: 6px 14px;
+  font-weight: 400;
+  margin: 4px 6px;
+}
+.workspace .dashBody > details {
+  background: #fbfaf4;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.dashBody > details summary {
+  padding: 0;
+  font-size: 17px;
+}
+.dashBody > details summary:after {
+  content: "+";
+}
+.dashBody > details[open] summary:after {
+  content: "−";
+}
+@media (max-width: 760px) {
+  .publicSearch {
+    grid-template-columns: 1fr;
+  }
+  .queueTabs button {
+    padding: 9px 6px;
+  }
+  .side a[href="/dashboard/import"]:not([aria-current]) {
+    box-shadow: inset 0 0 0 1px var(--green);
+  }
+}

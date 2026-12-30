@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import {
   ArrowLeft,
@@ -314,7 +315,7 @@ export default function Chart({ load, start = "0", close, privateTree }) {
             ? "Private draft"
             : demo
               ? "Fictional family tree"
-              : "Shared family tree"}
+              : "Public family tree"}
         </strong>
         {privateTree ? (
           <span>Unverified</span>
@@ -523,9 +524,14 @@ export default function Chart({ load, start = "0", close, privateTree }) {
                 ))}
               </>
             )}
+            {load && (
+              <Link className="textLink" href="/dashboard/import">
+                Submit your tree →
+              </Link>
+            )}
             <p className="chartHint">
               {privateTree
-                ? "Private draft. These links have not been reviewed."
+                ? "Private draft. Check My submissions for review status."
                 : demo
                   ? "Illustrative connections after the fictional review."
                   : "Only approved links appear. Private records stay hidden."}{" "}
